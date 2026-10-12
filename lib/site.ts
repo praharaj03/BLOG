@@ -8,8 +8,8 @@ export const site = {
   portfolio: "https://praharajdev.vercel.app",
   email: "abhisekpraharaj246@gmail.com",
   social: [
-    { label: "GitHub", href: "https://github.com/YOUR_GITHUB_USERNAME", icon: "github" },
-    { label: "LinkedIn", href: "https://www.linkedin.com/in/YOUR_LINKEDIN_USERNAME", icon: "linkedin" },
-    { label: "X / Twitter", href: "https://x.com/YOUR_X_USERNAME", icon: "twitter" },
+    { label: "GitHub", href: "https://github.com/praharaj03", icon: "github" },
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/praharajabhisek", icon: "linkedin" },
+    { label: "X / Twitter", href: "https://x.com/praharaj03", icon: "twitter" },
   ] as const,
 };

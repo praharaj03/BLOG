@@ -11,10 +11,10 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
       className="group card animate-rise flex flex-col overflow-hidden transition duration-500 hover:-translate-y-1 hover:border-ocean-400/30 hover:shadow-2xl hover:shadow-ocean-900/40"
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-ocean-900 to-trench">
-        {post.coverFileId ? (
+        {post.coverUrl || post.coverFileId ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={`/api/media/${post.coverFileId}`}
+            src={post.coverUrl || `/api/media/${post.coverFileId}`}
             alt={post.coverAlt || post.title}
             loading="lazy"
             decoding="async"

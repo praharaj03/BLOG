@@ -10,6 +10,7 @@ export const postInput = z.object({
   topic: z.enum(TOPICS),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).max(10).default([]),
   coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
+  coverUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value), "Image link must use HTTP or HTTPS").nullable().optional(),
   coverAlt: z.string().trim().max(200).optional().default(""),
   status: z.enum(["draft", "published"]).default("draft"),
 });

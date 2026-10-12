@@ -8,7 +8,7 @@ export interface PostAttrs {
   content: string;
   topic: Topic;
   tags: string[];
-  coverImage: { fileId: string; alt: string } | null;
+  coverImage: { fileId?: string; url?: string; alt: string } | null;
   status: "draft" | "published";
   publishedAt: Date | null;
   readingTime: number;
@@ -36,7 +36,7 @@ const postSchema = new Schema(
     topic: { type: String, enum: TOPICS, required: true, index: true },
     tags: { type: [String], default: [], index: true },
     coverImage: {
-      type: { fileId: String, alt: String },
+      type: { fileId: String, url: String, alt: String },
       default: null,
     },
     status: { type: String, enum: ["draft", "published"], default: "draft", index: true },

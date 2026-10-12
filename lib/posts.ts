@@ -28,9 +28,11 @@ export async function createPost(input: PostInput) {
     content: input.content,
     topic: input.topic,
     tags: input.tags,
-    coverImage: input.coverFileId
-      ? { fileId: input.coverFileId, alt: input.coverAlt ?? "" }
-      : null,
+    coverImage: input.coverUrl
+      ? { url: input.coverUrl, alt: input.coverAlt ?? "" }
+      : input.coverFileId
+        ? { fileId: input.coverFileId, alt: input.coverAlt ?? "" }
+        : null,
     status: input.status,
     publishedAt: input.status === "published" ? new Date() : null,
     readingTime: readingTime(input.content),
@@ -51,10 +53,12 @@ export async function updatePost(id: string, patch: PostPatch) {
     post.content = patch.content;
     post.readingTime = readingTime(patch.content);
   }
-  if (patch.coverFileId !== undefined) {
-    post.coverImage = patch.coverFileId
-      ? { fileId: patch.coverFileId, alt: patch.coverAlt ?? post.coverImage?.alt ?? "" }
-      : null;
+  if (patch.coverUrl !== undefined || patch.coverFileId !== undefined) {
+    post.coverImage = patch.coverUrl
+      ? { url: patch.coverUrl, alt: patch.coverAlt ?? post.coverImage?.alt ?? "" }
+      : patch.coverFileId
+        ? { fileId: patch.coverFileId, alt: patch.coverAlt ?? post.coverImage?.alt ?? "" }
+        : null;
   } else if (patch.coverAlt !== undefined && post.coverImage) {
     post.coverImage.alt = patch.coverAlt;
   }

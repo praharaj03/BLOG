@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const post = await getPostBySlug(slug);
   if (!post) return { title: "Post not found" };
 
-  const image = post.coverFileId ? `${site.url}/api/media/${post.coverFileId}` : undefined;
+  const image = post.coverUrl || (post.coverFileId ? `${site.url}/api/media/${post.coverFileId}` : undefined);
   return {
     title: post.title,
     description: post.excerpt,
@@ -101,11 +101,11 @@ export default async function PostPage({ params }: { params: Params }) {
         </div>
       </header>
 
-      {post.coverFileId ? (
+      {post.coverUrl || post.coverFileId ? (
         <figure className="animate-rise mt-10 overflow-hidden rounded-2xl border border-white/[0.06] [animation-delay:120ms]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/api/media/${post.coverFileId}`}
+            src={post.coverUrl || `/api/media/${post.coverFileId}`}
             alt={post.coverAlt || post.title}
             className="w-full object-cover"
           />

@@ -27,6 +27,7 @@ export function serializePost(p: PostDocument) {
     topic: p.topic as Topic,
     tags: p.tags,
     coverFileId: p.coverImage?.fileId ?? null,
+    coverUrl: p.coverImage?.url ?? null,
     coverAlt: p.coverImage?.alt ?? "",
     status: p.status,
     publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
