@@ -3,6 +3,7 @@ node_modules
 out
 .env
 .env*.local
+blog-511419-cf69e15e9ee1.json
 .vercel
 *.tsbuildinfo
 next-env.d.ts
