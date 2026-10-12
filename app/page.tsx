@@ -1,0 +1,80 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { Hero } from "@/components/blog/Hero";
+import { FilterBar } from "@/components/blog/FilterBar";
+import { PostCard } from "@/components/blog/PostCard";
+import { listPosts } from "@/lib/queries";
+import { isSortKey, isTopic } from "@/lib/constants";
+
+export const metadata = {
+  title: "Blog",
+  description: "Practical notes on software engineering and the web.",
+};
+
+type SearchParams = Promise<{ sort?: string; topic?: string; q?: string; page?: string }>;
+
+function pageHref(sp: { sort?: string; topic?: string; q?: string }, page: number) {
+  const next = new URLSearchParams();
+  if (sp.sort) next.set("sort", sp.sort);
+  if (sp.topic) next.set("topic", sp.topic);
+  if (sp.q) next.set("q", sp.q);
+  if (page > 1) next.set("page", String(page));
+  const qs = next.toString();
+  return `/${qs ? `?${qs}` : ""}#topics`;
+}
+
+export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const sort = isSortKey(sp.sort) ? sp.sort : "latest";
+  const topic = isTopic(sp.topic) ? sp.topic : undefined;
+  const q = sp.q?.slice(0, 100).trim() || undefined;
+  const page = Math.max(1, Number(sp.page) || 1);
+
+  const { items, pages, total } = await listPosts({ sort, topic, q, page, limit: 9 });
+
+  return (
+    <>
+      <Hero />
+
+      <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        <Suspense fallback={<div className="h-28" />}>
+          <FilterBar />
+        </Suspense>
+
+        <p className="mt-8 text-sm text-slate-500" aria-live="polite">
+          {total === 0 ? "No posts match your filters." : `${total} ${total === 1 ? "post" : "posts"}`}
+          {q ? <> for “{q}”</> : null}
+          {topic ? <> in {topic}</> : null}
+        </p>
+
+        {items.length > 0 ? (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((post, i) => (
+              <PostCard key={post.id} post={post} index={i} />
+            ))}
+          </div>
+        ) : (
+          <div className="card mt-6 grid place-items-center px-6 py-20 text-center">
+            <p className="text-lg font-medium text-slate-200">Nothing here yet</p>
+            <p className="mt-2 text-sm text-slate-500">Try a different topic or search term.</p>
+            <Link href="/" className="btn-ghost mt-6">Clear filters</Link>
+          </div>
+        )}
+
+        {pages > 1 ? (
+          <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
+            {page > 1 ? (
+              <Link href={pageHref({ sort, topic, q }, page - 1)} className="btn-ghost">← Previous</Link>
+            ) : null}
+            <span className="px-3 text-sm text-slate-500">
+              Page {page} of {pages}
+            </span>
+            {page < pages ? (
+              <Link href={pageHref({ sort, topic, q }, page + 1)} className="btn-ghost">Next →</Link>
+            ) : null}
+          </nav>
+        ) : null}
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { TOPICS } from "./constants";
+
+const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
+
+export const postInput = z.object({
+  title: z.string().trim().min(3).max(160),
+  excerpt: z.string().trim().max(320).default(""),
+  content: z.string().min(20).max(200_000),
+  topic: z.enum(TOPICS),
+  tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).max(10).default([]),
+  coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
+  coverAlt: z.string().trim().max(200).optional().default(""),
+  status: z.enum(["draft", "published"]).default("draft"),
+});
+
+export const postPatch = postInput.partial();
+
+export const commentInput = z.object({
+  body: z.string().trim().min(1).max(1000),
+  parentId: objectId.nullable().optional(),
+});
+
+export const reviewInput = z.object({
+  rating: z.number().int().min(1).max(5),
+  body: z.string().trim().max(1000).default(""),
+});
+
+export type PostInput = z.infer<typeof postInput>;
+export type PostPatch = z.infer<typeof postPatch>;
