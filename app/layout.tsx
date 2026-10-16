@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { DM_Sans, JetBrains_Mono, Lora } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import { site } from "@/lib/site";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const serif = Lora({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#03070b",
+  themeColor: "#080b09",
   width: "device-width",
   initialScale: 1,
 };
@@ -35,15 +36,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <ClerkProvider
       appearance={{
         variables: {
-          colorPrimary: "#22d3ee",
-          colorBackground: "#0a1218",
-          colorText: "#e2e8f0",
-          colorInputBackground: "#070d14",
-          colorInputText: "#e2e8f0",
+          colorPrimary: "#22c55e",
+          colorBackground: "#101612",
+          colorText: "#e2e8e4",
+          colorInputBackground: "#080b09",
+          colorInputText: "#f8fafc",
         },
       }}
     >
-      <html lang="en" className={`${inter.variable} ${mono.variable}`}>
+      <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
         <body className="flex min-h-dvh flex-col">
           <Navbar />
           <main className="flex-1">{children}</main>

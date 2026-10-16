@@ -15,10 +15,10 @@ export async function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-ocean-400/10 bg-abyss/70 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="sticky top-3 z-50 mx-auto w-[calc(100%-1.5rem)] max-w-6xl rounded-full border border-white/[0.07] bg-abyss/90 shadow-lg shadow-black/20 backdrop-blur-xl sm:top-4 sm:w-[calc(100%-3rem)]">
+      <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-ocean-300 to-ocean-800 text-sm font-bold text-abyss">
+          <span className="grid h-8 w-8 place-items-center border border-stone-300 font-serif text-sm font-semibold text-ocean-300">
             AP
           </span>
           <span className="text-sm font-semibold text-slate-100 transition group-hover:text-ocean-300 sm:text-base">
@@ -26,13 +26,13 @@ export async function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-5 md:flex">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
               {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="rounded-lg px-3 py-2 text-sm text-slate-400 transition duration-200 hover:bg-ocean-400/10 hover:text-ocean-200"
+              className="py-2 text-sm text-slate-400 transition-colors hover:text-ocean-300"
             >
               {l.label}
             </a>

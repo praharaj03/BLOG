@@ -71,7 +71,7 @@ export function FilterBar() {
           ) : null}
         </div>
 
-        <div role="radiogroup" aria-label="Sort posts" className="flex w-full overflow-x-auto rounded-xl border border-white/10 bg-trench p-1 md:w-auto">
+        <div role="radiogroup" aria-label="Sort posts" className="flex w-full items-center gap-1 overflow-x-auto md:w-auto">
           {SORT_OPTIONS.map((s) => {
             const active = sort === s.key;
             return (
@@ -82,8 +82,8 @@ export function FilterBar() {
                 onClick={() => push({ sort: s.key === "latest" ? null : s.key })}
                 className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition duration-200 ${
                   active
-                    ? "bg-ocean-400/15 text-ocean-200 shadow-inner shadow-ocean-400/10"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-ocean-400/10 text-ocean-300"
+                    : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
                 }`}
               >
                 {s.label}
@@ -98,8 +98,8 @@ export function FilterBar() {
           onClick={() => push({ topic: null })}
           className={`chip ${
             !topic
-              ? "border-ocean-400/50 bg-ocean-400/15 text-ocean-100"
-              : "border-white/10 text-slate-400 hover:border-ocean-400/30 hover:text-ocean-200"
+              ? "border-ocean-500/60 bg-ocean-500/10 text-ocean-300"
+              : "border-stone-300 text-slate-400 hover:border-ocean-500/60 hover:text-ocean-300"
           }`}
         >
           All topics
@@ -110,8 +110,8 @@ export function FilterBar() {
             onClick={() => push({ topic: t })}
             className={`chip ${
               topic === t
-                ? "border-ocean-400/50 bg-ocean-400/15 text-ocean-100"
-                : "border-white/10 text-slate-400 hover:border-ocean-400/30 hover:text-ocean-200"
+                ? "border-ocean-500/60 bg-ocean-500/10 text-ocean-300"
+                : "border-stone-300 text-slate-400 hover:border-ocean-500/60 hover:text-ocean-300"
             }`}
           >
             {t}

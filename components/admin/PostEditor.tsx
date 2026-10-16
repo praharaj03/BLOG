@@ -1,8 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Link2, Loader2, X } from "lucide-react";
+import {
+  Bold,
+  ImagePlus,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Loader2,
+  Minus,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Underline,
+  Undo2,
+  X,
+} from "lucide-react";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES, TOPICS, type Topic } from "@/lib/constants";
 import { Markdown } from "@/components/blog/Markdown";
 
@@ -31,8 +47,16 @@ const EMPTY: EditorInitial = {
   coverAlt: "",
 };
 
-export function PostEditor({ initial }: { initial?: EditorInitial }) {
+export function PostEditor({
+  initial,
+  initialEditorContent,
+}: {
+  initial?: EditorInitial;
+  initialEditorContent?: ReactNode;
+}) {
   const router = useRouter();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const selectionRef = useRef<Range | null>(null);
   const [form, setForm] = useState<EditorInitial>(initial ?? EMPTY);
   const [tagText, setTagText] = useState((initial?.tags ?? []).join(", "));
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -45,6 +69,74 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
 
   const set = <K extends keyof EditorInitial>(key: K, value: EditorInitial[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  function syncEditorContent() {
+    if (contentRef.current) set("content", contentRef.current.innerHTML);
+  }
+
+  function applyFormat(command: string, value?: string) {
+    const editor = contentRef.current;
+    editor?.focus();
+    if (editor && selectionRef.current) {
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(selectionRef.current);
+      selectionRef.current = null;
+    }
+    document.execCommand(command, false, value);
+    syncEditorContent();
+  }
+
+  function rememberSelection() {
+    const editor = contentRef.current;
+    const selection = window.getSelection();
+    if (editor && selection?.rangeCount && editor.contains(selection.anchorNode)) {
+      selectionRef.current = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function insertHorizontalRule() {
+    applyFormat("insertHorizontalRule");
+  }
+
+  function insertLink() {
+    const url = window.prompt("Enter the link URL");
+    if (!url) return;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        setError("Links must use HTTP or HTTPS.");
+        return;
+      }
+    } catch {
+      setError("Enter a valid link URL.");
+      return;
+    }
+    setError(null);
+    applyFormat("createLink", url);
+  }
+
+  function getSaveErrorMessage(error: unknown): string {
+    if (typeof error === "string") return error;
+    if (!error || typeof error !== "object") {
+      return "Please check the post title and content, then try again.";
+    }
+
+    const value = error as {
+      fieldErrors?: Record<string, unknown>;
+      formErrors?: unknown;
+    };
+    for (const field of ["title", "content", "excerpt", "topic", "tags"]) {
+      const messages = value.fieldErrors?.[field];
+      if (Array.isArray(messages) && typeof messages[0] === "string") {
+        return messages[0];
+      }
+    }
+    if (Array.isArray(value.formErrors) && typeof value.formErrors[0] === "string") {
+      return value.formErrors[0];
+    }
+    return "Please check the post title and content, then try again.";
+  }
 
   async function uploadCover(file: File) {
     setError(null);
@@ -80,6 +172,26 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
   }
 
   async function save(status: "draft" | "published") {
+    const title = form.title.trim();
+    const content = contentRef.current?.innerHTML ?? form.content;
+    const contentText = contentRef.current?.innerText ?? content.replace(/<[^>]*>/g, " ");
+    const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
+    if (title.length < 3) {
+      setError("Add a post title with at least 3 characters.");
+      return;
+    }
+    if (contentText.trim().length < 20) {
+      setError("Add at least 20 characters to your blog post.");
+      return;
+    }
+    if (tags.length > 10) {
+      setError("Use no more than 10 tags.");
+      return;
+    }
+    if (tags.some((tag) => tag.length > 30)) {
+      setError("Each tag must be 30 characters or fewer.");
+      return;
+    }
     if (form.coverUrl) {
       try {
         const url = new URL(form.coverUrl);
@@ -96,11 +208,11 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
     setError(null);
     const isEdit = Boolean(form.id);
     const payload = {
-      title: form.title,
+      title,
       excerpt: form.excerpt,
-      content: form.content,
+      content,
       topic: form.topic,
-      tags: tagText.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 10),
+      tags,
       status,
       coverFileId: form.coverFileId,
       coverUrl: form.coverUrl,
@@ -115,11 +227,7 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
 
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      const msg =
-        typeof data?.error === "string"
-          ? data.error
-          : "Please check the fields: title (3+ chars) and content (20+ chars) are required.";
-      setError(msg);
+      setError(getSaveErrorMessage(data?.error));
       return;
     }
     router.push("/admin");
@@ -173,21 +281,116 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
                   </button>
                 ))}
               </div>
-              <span className="text-xs text-slate-600">Markdown supported</span>
+              <span className="text-xs text-slate-600">Rich text editor</span>
             </div>
-            {tab === "write" ? (
-              <textarea
-                value={form.content}
-                onChange={(e) => set("content", e.target.value)}
-                placeholder={"# Start writing\n\nUse **Markdown**, `code`, lists and links."}
-                rows={22}
-                className="block w-full resize-y bg-transparent p-5 font-mono text-sm leading-7 text-slate-200 outline-none placeholder:text-slate-700"
-              />
-            ) : (
+            <div className={tab === "write" ? "" : "hidden"}>
+              <div
+                role="toolbar"
+                aria-label="Text formatting"
+                onMouseDown={rememberSelection}
+                className="flex flex-wrap items-center gap-1 border-b border-white/[0.06] px-3 py-2"
+              >
+                {[
+                  { label: "Bold", Icon: Bold, command: "bold" },
+                  { label: "Italic", Icon: Italic, command: "italic" },
+                  { label: "Underline", Icon: Underline, command: "underline" },
+                  { label: "Strikethrough", Icon: Strikethrough, command: "strikeThrough" },
+                  { label: "Bulleted list", Icon: List, command: "insertUnorderedList" },
+                  { label: "Numbered list", Icon: ListOrdered, command: "insertOrderedList" },
+                  { label: "Block quote", Icon: Quote, command: "formatBlock", value: "blockquote" },
+                  { label: "Horizontal rule", Icon: Minus, action: insertHorizontalRule },
+                ].map(({ label, Icon, command, value, action }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={action ?? (() => applyFormat(command!, value))}
+                    className="rounded-md p-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-ocean-200"
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </button>
+                ))}
+                <label className="sr-only" htmlFor="editor-block-style">Text style</label>
+                <select
+                  id="editor-block-style"
+                  aria-label="Text style"
+                  defaultValue="p"
+                  onChange={(event) => applyFormat("formatBlock", event.target.value)}
+                  className="rounded-md border border-white/10 bg-trench px-2 py-1.5 text-xs text-slate-300"
+                >
+                  <option value="p">Paragraph</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="h3">Heading 3</option>
+                  <option value="pre">Code block</option>
+                </select>
+                <label className="sr-only" htmlFor="editor-font-family">Font</label>
+                <select
+                  id="editor-font-family"
+                  aria-label="Font"
+                  defaultValue="Arial"
+                  onChange={(event) => applyFormat("fontName", event.target.value)}
+                  className="rounded-md border border-white/10 bg-trench px-2 py-1.5 text-xs text-slate-300"
+                >
+                  <option value="Arial">Arial</option>
+                  <option value="Georgia">Georgia</option>
+                  <option value="Times New Roman">Times New Roman</option>
+                  <option value="Verdana">Verdana</option>
+                  <option value="Courier New">Courier New</option>
+                  <option value="Trebuchet MS">Trebuchet MS</option>
+                </select>
+                <button
+                  type="button"
+                  title="Insert link"
+                  aria-label="Insert link"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={insertLink}
+                  className="rounded-md p-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-ocean-200"
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  title="Undo"
+                  aria-label="Undo"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => applyFormat("undo")}
+                  className="rounded-md p-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-ocean-200"
+                >
+                  <Undo2 size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  title="Redo"
+                  aria-label="Redo"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => applyFormat("redo")}
+                  className="rounded-md p-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-ocean-200"
+                >
+                  <Redo2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <div
+                ref={contentRef}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-label="Blog content"
+                aria-multiline="true"
+                data-placeholder="Start writing your blog..."
+                onInput={syncEditorContent}
+                className="md min-h-[24rem] resize-y overflow-y-auto p-5 text-slate-200 outline-none"
+              >
+                {initialEditorContent}
+              </div>
+            </div>
+            {tab === "preview" ? (
               <div className="min-h-[24rem] p-5">
                 {form.content.trim() ? <Markdown>{form.content}</Markdown> : <p className="text-sm text-slate-600">Nothing to preview yet.</p>}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
 
@@ -214,7 +417,9 @@ export function PostEditor({ initial }: { initial?: EditorInitial }) {
                 placeholder="nextjs, mongodb, performance"
                 className="input mt-2"
               />
-              <span className="mt-1.5 block text-xs text-slate-600">Comma separated, up to 10</span>
+              <span className="mt-1.5 block text-xs text-slate-600">
+                Comma separated, up to 10 tags; 30 characters per tag
+              </span>
             </label>
 
             <div>

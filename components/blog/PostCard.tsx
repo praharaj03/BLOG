@@ -8,9 +8,9 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
     <Link
       href={`/blog/${post.slug}`}
       style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
-      className="group card animate-rise flex flex-col overflow-hidden transition duration-500 hover:-translate-y-1 hover:border-ocean-400/30 hover:shadow-2xl hover:shadow-ocean-900/40"
+      className="group card animate-rise flex flex-col overflow-hidden transition duration-300 hover:-translate-y-1 hover:border-ocean-500/30 hover:shadow-xl hover:shadow-black/20"
     >
-      <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-ocean-900 to-trench">
+      <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
         {post.coverUrl || post.coverFileId ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -18,14 +18,14 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
             alt={post.coverAlt || post.title}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="grid h-full place-items-center text-4xl font-bold text-ocean-400/20">
+          <div className="grid h-full place-items-center font-serif text-4xl font-bold text-ocean-400/30">
             {post.topic.split(" ")[0]}
           </div>
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-abyss/70 px-2.5 py-1 text-[11px] font-medium text-ocean-200 backdrop-blur">
+        <span className="absolute left-3 top-3 rounded-sm bg-abyss/95 px-2.5 py-1 text-[11px] font-medium text-ocean-300">
           {post.topic}
         </span>
       </div>
@@ -34,7 +34,7 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
         <p className="text-xs text-slate-500">
           {formatDate(post.publishedAt)} · {post.readingTime} min read
         </p>
-        <h2 className="mt-2 line-clamp-2 text-lg font-semibold leading-snug text-slate-100 transition group-hover:text-ocean-200">
+        <h2 className="mt-2 line-clamp-2 font-serif text-xl font-semibold leading-snug text-slate-100 transition group-hover:text-ocean-300">
           {post.title}
         </h2>
         <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-400">{post.excerpt}</p>

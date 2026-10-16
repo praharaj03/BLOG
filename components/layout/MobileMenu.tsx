@@ -27,13 +27,13 @@ export function MobileMenu({ links }: { links: Link[] }) {
         aria-label={open ? "Close menu" : "Open menu"}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-slate-200 transition hover:border-ocean-400/40"
+        className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-slate-200 transition hover:border-ocean-400"
       >
         {open ? <X size={18} /> : <Menu size={18} />}
       </button>
 
       <div
-        className={`absolute inset-x-0 top-16 origin-top border-b border-ocean-400/10 bg-abyss/95 backdrop-blur-xl transition-all duration-300 ${
+        className={`absolute inset-x-0 top-[4.25rem] origin-top rounded-2xl border border-stone-200 bg-trench shadow-xl shadow-black/30 transition-all duration-300 ${
           open ? "visible scale-y-100 opacity-100" : "invisible scale-y-95 opacity-0"
         }`}
       >
@@ -44,7 +44,7 @@ export function MobileMenu({ links }: { links: Link[] }) {
               href={l.href}
               onClick={() => setOpen(false)}
               {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="rounded-lg px-4 py-3 text-slate-300 transition hover:bg-ocean-400/10 hover:text-ocean-200"
+              className="rounded-md px-4 py-3 text-slate-300 transition hover:bg-stone-100 hover:text-ocean-300"
             >
               {l.label}
             </a>

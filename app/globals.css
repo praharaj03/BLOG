@@ -4,66 +4,89 @@
 
 @layer base {
   html {
-    background: #03070b;
+    background: #080b09;
     color-scheme: dark;
   }
   body {
-    @apply min-h-dvh bg-abyss text-slate-300 antialiased;
+    @apply min-h-dvh bg-abyss font-sans text-slate-300 antialiased;
     background-image:
-      radial-gradient(1100px 600px at 8% -12%, rgba(14, 116, 144, 0.22), transparent 60%),
-      radial-gradient(900px 520px at 105% 8%, rgba(8, 51, 68, 0.4), transparent 60%);
+      radial-gradient(ellipse 650px 430px at 95% 0%, rgba(34, 197, 94, 0.07), transparent 72%),
+      radial-gradient(ellipse 720px 540px at -18% 55%, rgba(34, 197, 94, 0.035), transparent 74%);
     background-attachment: fixed;
   }
   h1, h2, h3, h4 {
-    @apply text-slate-50 tracking-tight;
+    @apply font-serif text-slate-50;
   }
   ::selection {
-    background: rgba(34, 211, 238, 0.35);
-    color: #fff;
+    background: rgba(34, 197, 94, 0.38);
+    color: #f0fdf4;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ocean-500 to-ocean-700 px-4 py-2.5 text-sm font-semibold text-abyss shadow-lg shadow-ocean-900/40 transition duration-300 hover:-translate-y-0.5 hover:from-ocean-400 hover:to-ocean-600 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ocean-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-ocean-500 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ocean-400/20 px-3.5 py-2 text-sm text-slate-200 transition duration-300 hover:border-ocean-400/50 hover:bg-ocean-400/5 hover:text-ocean-200 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-stone-300 px-4 py-2 text-sm text-slate-200 transition-colors duration-200 hover:border-ocean-400/60 hover:bg-ocean-400/10 hover:text-ocean-200 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-rose-400/20 px-3.5 py-2 text-sm text-rose-300 transition duration-300 hover:border-rose-400/50 hover:bg-rose-400/10 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-rose-400/30 px-4 py-2 text-sm text-rose-300 transition-colors duration-200 hover:border-rose-400/60 hover:bg-rose-400/10 disabled:opacity-50;
   }
   .input {
-    @apply w-full rounded-xl border border-white/10 bg-trench px-3.5 py-2.5 text-sm text-slate-100 outline-none transition duration-200 placeholder:text-slate-600 focus:border-ocean-400/60 focus:ring-2 focus:ring-ocean-400/20;
+    @apply w-full rounded-xl border border-stone-300 bg-trench px-4 py-3 text-sm text-slate-100 outline-none transition-colors duration-200 placeholder:text-slate-500 focus:border-ocean-400 focus:ring-2 focus:ring-ocean-400/10;
   }
   .card {
-    @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm;
+    @apply rounded-2xl border border-stone-200/70 bg-trench/90;
   }
   .chip {
-    @apply rounded-full border px-3 py-1 text-xs font-medium transition duration-200;
+    @apply rounded-full border px-4 py-1.5 text-xs font-medium transition-colors duration-200;
   }
 }
 
 /* Markdown body for posts */
 .md {
-  @apply text-[15.5px] leading-7 text-slate-300;
+  @apply text-base leading-8 text-slate-300;
+}
+.md[contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  @apply text-slate-500;
+}
+.md[contenteditable="true"] {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+.md[contenteditable="true"] font {
+  color: inherit;
 }
 .md > * + * {
   margin-top: 1.1em;
 }
-.md h1 { @apply mt-10 text-3xl font-bold; }
-.md h2 { @apply mt-10 text-2xl font-semibold; }
-.md h3 { @apply mt-8 text-xl font-semibold; }
+.md h1 { @apply mt-10 text-3xl font-bold text-slate-50; }
+.md h2 { @apply mt-10 text-2xl font-semibold text-slate-50; }
+.md h3 { @apply mt-8 text-xl font-semibold text-slate-50; }
 .md ul { @apply list-disc space-y-1.5 pl-6; }
 .md ol { @apply list-decimal space-y-1.5 pl-6; }
 .md blockquote {
-  @apply rounded-r-lg border-l-2 border-ocean-400/60 bg-ocean-400/5 px-4 py-2 italic text-slate-400;
+  @apply border-l-2 border-ocean-500 px-5 py-2 italic text-slate-400;
 }
 .md code {
-  @apply rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.85em] text-ocean-200;
+  @apply rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[0.85em] text-ocean-200;
 }
+.md font[face="Arial"] { font-family: Arial, sans-serif; }
+.md font[face="Courier New"] { font-family: "Courier New", monospace; }
+.md font[face="Georgia"] { font-family: Georgia, serif; }
+.md font[face="Times New Roman"] { font-family: "Times New Roman", serif; }
+.md font[face="Trebuchet MS"] { font-family: "Trebuchet MS", sans-serif; }
+.md font[face="Verdana"] { font-family: Verdana, sans-serif; }
+.md font[size="1"] { font-size: 0.75rem; }
+.md font[size="2"] { font-size: 0.875rem; }
+.md font[size="3"] { font-size: 1rem; }
+.md font[size="4"] { font-size: 1.25rem; }
+.md font[size="5"] { font-size: 1.5rem; }
+.md font[size="6"] { font-size: 1.875rem; }
+.md font[size="7"] { font-size: 2.25rem; }
 .md pre {
-  @apply overflow-x-auto rounded-xl border border-white/[0.06] bg-trench p-4 text-sm;
+  @apply overflow-x-auto rounded-md border border-stone-200 bg-stone-100 p-4 text-sm;
 }
 .md pre code {
   @apply bg-transparent p-0 text-slate-200;
@@ -71,13 +94,13 @@
 .md table { @apply w-full border-collapse text-sm; }
 .md th,
 .md td {
-  @apply border border-white/10 px-3 py-2 text-left;
+  @apply border border-stone-300 px-3 py-2 text-left;
 }
 .md img {
-  @apply rounded-xl border border-white/[0.06];
+  @apply rounded-md border border-stone-200;
 }
 .md hr {
-  @apply border-white/10;
+  @apply border-stone-300;
 }
 
 @media (prefers-reduced-motion: reduce) {

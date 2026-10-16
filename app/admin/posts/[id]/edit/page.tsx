@@ -5,6 +5,7 @@ import { getAdminContext } from "@/lib/auth";
 import { getPostById } from "@/lib/queries";
 import { isObjectId } from "@/lib/utils";
 import { PostEditor } from "@/components/admin/PostEditor";
+import { Markdown } from "@/components/blog/Markdown";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 
 export const metadata = { title: "Edit post", robots: { index: false, follow: false } };
@@ -29,6 +30,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
       <p className="mt-8 text-xs uppercase tracking-widest text-ocean-300">Edit</p>
       <h1 className="mt-2 mb-8 text-3xl font-bold">{post.title}</h1>
       <PostEditor
+        initialEditorContent={<Markdown>{post.content}</Markdown>}
         initial={{
           id: post.id,
           title: post.title,

@@ -10,6 +10,6 @@ export const site = {
   social: [
     { label: "GitHub", href: "https://github.com/praharaj03", icon: "github" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/praharajabhisek", icon: "linkedin" },
-    { label: "X / Twitter", href: "https://x.com/praharaj03", icon: "twitter" },
+    { label: "X / Twitter", href: "https://x.com/praharaj25", icon: "twitter" },
   ] as const,
 };

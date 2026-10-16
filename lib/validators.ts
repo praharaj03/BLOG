@@ -6,7 +6,14 @@ const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 export const postInput = z.object({
   title: z.string().trim().min(3).max(160),
   excerpt: z.string().trim().max(320).default(""),
-  content: z.string().min(20).max(200_000),
+  content: z
+    .string()
+    .min(20)
+    .max(200_000)
+    .refine(
+      (content) => content.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").trim().length >= 20,
+      "Content must contain at least 20 characters of text",
+    ),
   topic: z.enum(TOPICS),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).max(10).default([]),
   coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
