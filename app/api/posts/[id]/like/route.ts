@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { getIdentity } from "@/lib/auth";
 import { isObjectId } from "@/lib/utils";
 import { toggleLike } from "@/lib/engagement";
-import { Post } from "@/models/Post";
-import { connectDB } from "@/lib/db";
+import { data } from "@/lib/data";
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const identity = await getIdentity();
@@ -12,8 +11,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!isObjectId(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
-  await connectDB();
-  const exists = await Post.exists({ _id: id, status: "published" });
+  const exists = await data.isPublishedPost(id);
   if (!exists) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const result = await toggleLike(id, identity.userId);

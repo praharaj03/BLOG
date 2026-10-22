@@ -5,10 +5,14 @@ import { FilterBar } from "@/components/blog/FilterBar";
 import { PostCard } from "@/components/blog/PostCard";
 import { listPosts } from "@/lib/queries";
 import { isSortKey, isTopic } from "@/lib/constants";
+import { site } from "@/lib/site";
+import { FeaturedPost } from "@/components/blog/FeaturedPost";
+import { TopicHighlights } from "@/components/blog/TopicHighlights";
 
 export const metadata = {
   title: "Blog",
-  description: "Practical notes on software engineering and the web.",
+  description: "Ideas, insights, and stories across technology, culture, life, and more from Abhisek Praharaj.",
+  alternates: { canonical: "/" },
 };
 
 type SearchParams = Promise<{ sort?: string; topic?: string; q?: string; page?: string }>;
@@ -31,12 +35,29 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const page = Math.max(1, Number(sp.page) || 1);
 
   const { items, pages, total } = await listPosts({ sort, topic, q, page, limit: 9 });
+  const featured = !topic && !q && page === 1 && sort === "latest" ? items[0] : undefined;
+  const visibleItems = featured ? items.slice(1) : items;
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: site.name,
+            url: site.url,
+            description: site.description,
+            author: { "@type": "Person", name: site.name, url: site.portfolio },
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <Hero />
 
       <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        {featured ? <FeaturedPost post={featured} /> : null}
+        {!topic && !q && page === 1 ? <TopicHighlights /> : null}
         <Suspense fallback={<div className="h-28" />}>
           <FilterBar />
         </Suspense>
@@ -47,19 +68,19 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           {topic ? <> in {topic}</> : null}
         </p>
 
-        {items.length > 0 ? (
+        {visibleItems.length > 0 ? (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((post, i) => (
+            {visibleItems.map((post, i) => (
               <PostCard key={post.id} post={post} index={i} />
             ))}
           </div>
-        ) : (
+        ) : items.length === 0 ? (
           <div className="card mt-6 grid place-items-center px-6 py-20 text-center">
             <p className="text-lg font-medium text-slate-200">Nothing here yet</p>
             <p className="mt-2 text-sm text-slate-500">Try a different topic or search term.</p>
             <Link href="/" className="btn-ghost mt-6">Clear filters</Link>
           </div>
-        )}
+        ) : null}
 
         {pages > 1 ? (
           <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">

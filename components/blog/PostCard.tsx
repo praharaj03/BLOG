@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Eye, Heart, MessageCircle, Star } from "lucide-react";
 import type { PublicPost } from "@/lib/queries";
 import { compact, formatDate } from "@/lib/utils";
+import { PostCover } from "@/components/blog/PostCover";
 
 export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number }) {
   return (
@@ -12,12 +13,10 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
     >
       <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
         {post.coverUrl || post.coverFileId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <PostCover
             src={post.coverUrl || `/api/media/${post.coverFileId}`}
-            alt={post.coverAlt || post.title}
-            loading="lazy"
-            decoding="async"
+            alt={post.coverAlt}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
           />
         ) : (

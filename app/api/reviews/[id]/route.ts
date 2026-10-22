@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminContext, getIdentity } from "@/lib/auth";
 import { isObjectId } from "@/lib/utils";
-import { refreshReviewStats } from "@/lib/engagement";
-import { connectDB } from "@/lib/db";
-import { Review } from "@/models/Review";
+import { data } from "@/lib/data";
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const identity = await getIdentity();
@@ -12,8 +10,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!isObjectId(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
-  await connectDB();
-  const review = await Review.findById(id).select("userId postId");
+  const review = await data.getReviewForDelete(id);
   if (!review) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const isAdmin = (await getAdminContext()) !== null;
@@ -21,9 +18,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const postId = String(review.postId);
-  await review.deleteOne();
-  await refreshReviewStats(postId);
+  await data.deleteReview(review.id, review.postId);
 
   return NextResponse.json({ ok: true });
 }

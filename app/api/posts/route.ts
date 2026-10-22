@@ -30,5 +30,5 @@ export async function POST(req: Request) {
   }
 
   const post = await createPost(parsed.data);
-  return NextResponse.json({ id: String(post._id), slug: post.slug }, { status: 201 });
+  return NextResponse.json(post, { status: 201 });
 }

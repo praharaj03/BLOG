@@ -2,11 +2,8 @@ import { NextResponse } from "next/server";
 import { getIdentity } from "@/lib/auth";
 import { isObjectId } from "@/lib/utils";
 import { reviewInput } from "@/lib/validators";
-import { refreshReviewStats } from "@/lib/engagement";
 import { getPostReviews } from "@/lib/queries";
-import { connectDB } from "@/lib/db";
-import { Review } from "@/models/Review";
-import { Post } from "@/models/Post";
+import { data } from "@/lib/data";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,26 +25,14 @@ export async function POST(req: Request, { params }: Ctx) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  await connectDB();
-  if (!(await Post.exists({ _id: id, status: "published" }))) {
+  const saved = await data.upsertReview(id, {
+    userId: identity.userId,
+    name: identity.name,
+    imageUrl: identity.imageUrl,
+  }, parsed.data.rating, parsed.data.body);
+  if (!saved) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-
-  // One review per user: updating replaces the previous rating/text.
-  await Review.updateOne(
-    { postId: id, userId: identity.userId },
-    {
-      $set: {
-        authorName: identity.name,
-        authorImage: identity.imageUrl,
-        rating: parsed.data.rating,
-        body: parsed.data.body,
-      },
-      $setOnInsert: { postId: id, userId: identity.userId },
-    },
-    { upsert: true },
-  );
-  await refreshReviewStats(id);
 
   return NextResponse.json({ reviews: await getPostReviews(id) }, { status: 201 });
 }

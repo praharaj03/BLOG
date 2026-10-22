@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ExternalLink,
@@ -69,9 +69,23 @@ export function PostEditor({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
 
-  const set = <K extends keyof EditorInitial>(key: K, value: EditorInitial[K]) =>
+  const set = <K extends keyof EditorInitial>(key: K, value: EditorInitial[K]) => {
+    setDirty(true);
     setForm((f) => ({ ...f, [key]: value }));
+  };
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeave);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+  }, [dirty]);
 
   function syncEditorContent() {
     if (contentRef.current) set("content", contentRef.current.innerHTML);
@@ -174,7 +188,7 @@ export function PostEditor({
     }
   }
 
-  async function save(status: "draft" | "published") {
+  async function save(status: "draft" | "published", preview = false) {
     const title = form.title.trim();
     const content = contentRef.current?.innerHTML ?? form.content;
     const contentText = contentRef.current?.innerText ?? content.replace(/<[^>]*>/g, " ");
@@ -218,6 +232,7 @@ export function PostEditor({
     }
     setSaving(true);
     setError(null);
+    setSuccess(null);
     const isEdit = Boolean(form.id);
     const payload = {
       title,
@@ -231,20 +246,33 @@ export function PostEditor({
       coverUrl: form.coverUrl,
       coverAlt: form.coverAlt,
     };
-    const res = await fetch(isEdit ? `/api/posts/${form.id}` : "/api/posts", {
-      method: isEdit ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    let res: Response;
+    try {
+      res = await fetch(isEdit ? `/api/posts/${form.id}` : "/api/posts", {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      setSaving(false);
+      setError("Could not reach the save service. Check your connection and try again.");
+      return;
+    }
+    const data = await res.json().catch(() => null);
     setSaving(false);
 
     if (!res.ok) {
-      const data = await res.json().catch(() => null);
       setError(getSaveErrorMessage(data?.error));
       return;
     }
-    router.push("/admin");
+    setDirty(false);
+    setForm((current) => ({ ...current, id: current.id ?? data?.id, status }));
     router.refresh();
+    if (preview && typeof data?.slug === "string") {
+      router.push(`/blog/${data.slug}`);
+      return;
+    }
+    setSuccess(status === "published" ? "Post published successfully." : "Draft saved successfully.");
   }
 
   const isPublished = form.status === "published";
@@ -263,6 +291,7 @@ export function PostEditor({
             value={form.title}
             onChange={(e) => set("title", e.target.value)}
             placeholder="Post title"
+            aria-label="Post title"
             maxLength={160}
             required
             className="input !py-3.5 text-lg font-semibold"
@@ -271,6 +300,7 @@ export function PostEditor({
             value={form.excerpt}
             onChange={(e) => set("excerpt", e.target.value)}
             placeholder="Short summary shown on cards and in search results"
+            aria-label="Post summary"
             maxLength={320}
             rows={2}
             className="input resize-y"
@@ -469,7 +499,7 @@ export function PostEditor({
               <span className="text-xs uppercase tracking-wider text-slate-500">Tags</span>
               <input
                 value={tagText}
-                onChange={(e) => setTagText(e.target.value)}
+                onChange={(e) => { setDirty(true); setTagText(e.target.value); }}
                 placeholder="nextjs, mongodb, performance"
                 className="input mt-2"
               />
@@ -574,6 +604,10 @@ export function PostEditor({
 
           <div className="card space-y-3 p-5">
             <p className="text-xs uppercase tracking-wider text-slate-500">Status: {isPublished ? "Published" : "Draft"}</p>
+            <p aria-live="polite" className={`text-xs ${dirty ? "text-amber-300" : "text-slate-600"}`}>{dirty ? "Unsaved changes" : "All changes saved"}</p>
+            <button type="button" className="btn-ghost w-full" disabled={saving || uploading} onClick={() => save(form.status, true)}>
+              Preview full post
+            </button>
             <button type="button" className="btn w-full" disabled={saving || uploading} onClick={() => save("published")}>
               {saving ? "Saving…" : isPublished ? "Save changes" : "Publish"}
             </button>
@@ -581,6 +615,7 @@ export function PostEditor({
               Save as draft
             </button>
             {error ? <p role="alert" className="text-sm text-rose-400">{error}</p> : null}
+            {success ? <p role="status" className="text-sm text-ocean-300">{success}</p> : null}
           </div>
         </aside>
       </div>

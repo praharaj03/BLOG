@@ -3,7 +3,7 @@ export const site = {
   name: "Abhisek Praharaj",
   title: "Abhisek Praharaj · Blog",
   description:
-    "Practical notes on software engineering, web development and building things that last.",
+    "A personal blog by Abhisek Praharaj featuring ideas, insights, and stories across technology, culture, life, and more.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   portfolio: "https://praharajdev.vercel.app",
   email: "abhisekpraharaj246@gmail.com",

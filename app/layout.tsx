@@ -14,14 +14,29 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: site.title, template: `%s · ${site.name}` },
   description: site.description,
+  applicationName: site.name,
+  authors: [{ name: site.name, url: site.portfolio }],
+  creator: site.name,
+  publisher: site.name,
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     title: site.title,
     description: site.description,
-    url: site.url,
+    url: "/",
     siteName: site.name,
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} blog` }],
   },
-  twitter: { card: "summary_large_image" },
+  twitter: {
+    card: "summary_large_image",
+    title: site.title,
+    description: site.description,
+    images: ["/opengraph-image"],
+  },
   robots: { index: true, follow: true },
 };
 
@@ -46,8 +61,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
         <body className="flex min-h-dvh flex-col">
+          <a href="#main-content" className="skip-link">Skip to content</a>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <Footer />
         </body>
       </html>

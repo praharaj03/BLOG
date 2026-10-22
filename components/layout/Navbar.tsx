@@ -10,6 +10,7 @@ export async function Navbar() {
   const links = [
     { href: "/", label: "Blog" },
     { href: "/#topics", label: "Topics" },
+    { href: "/about", label: "About" },
     ...(admin ? [{ href: "/admin", label: "Dashboard" }] : []),
     { href: site.portfolio, label: "Portfolio", external: true },
   ];

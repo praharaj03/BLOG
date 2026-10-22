@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Menu, X } from "lucide-react";
 import "./MobileMenu.css";
@@ -10,22 +10,52 @@ type NavLink = { href: string; label: string; external?: boolean };
 export function MobileMenu({ links }: { links: NavLink[] }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     setMounted(true);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
     const onResize = () => {
       if (window.innerWidth >= 768) setOpen(false);
     };
-    window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
     return () => {
-      window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
     };
   }, []);
+
+  useEffect(() => {
+    if (!open) {
+      if (wasOpen.current && window.matchMedia("(max-width: 767px)").matches) toggleRef.current?.focus();
+      wasOpen.current = false;
+      return;
+    }
+    wasOpen.current = true;
+    const focusable = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
+    focusable()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -35,6 +65,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
   return (
     <div className="md:hidden">
       <button
+        ref={toggleRef}
         type="button"
         aria-label={open ? "Close navigation menu" : "Open navigation menu"}
         aria-expanded={open}
@@ -56,7 +87,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
         <div className="mobile-menu-layers" aria-hidden="true">
           <span /><span /><span />
         </div>
-        <nav aria-label="Mobile navigation" className="mobile-menu-panel" onClick={(event) => event.stopPropagation()}>
+        <nav ref={panelRef} aria-label="Mobile navigation" className="mobile-menu-panel" onClick={(event) => event.stopPropagation()}>
           <p className="mobile-menu-kicker">Explore</p>
           <ul className="mobile-menu-list">
             {links.map((link, index) => (
