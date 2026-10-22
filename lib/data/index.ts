@@ -2,7 +2,6 @@ import * as queries from "./mongodb/queries";
 import * as posts from "./mongodb/posts";
 import * as engagement from "./mongodb/engagement";
 import * as social from "./mongodb/social";
-import * as security from "./mongodb/security";
 
 /**
  * Application persistence port. Adapters return plain application values and
@@ -33,8 +32,6 @@ const mongodb = {
   getReviewForDelete: social.getReviewForDelete,
   deleteReview: social.deleteReview,
   getPublishedSitemapEntries: social.getPublishedSitemapEntries,
-  issueAdminOtp: security.issueAdminOtp,
-  consumeAdminOtp: security.consumeAdminOtp,
 };
 
 export type DataProvider = typeof mongodb;

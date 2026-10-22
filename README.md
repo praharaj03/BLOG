@@ -31,7 +31,7 @@ Create `.env.local` in the project root, fill in the variables below, then run:
 npm run dev
 ```
 
-Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the account whose primary, verified email matches `ADMIN_EMAIL`, then complete the separate email-code check. Admin-code delivery also requires the Resend and session-secret variables below.
+Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the account whose primary, verified email matches `ADMIN_EMAIL`.
 
 ## Environment variables
 
@@ -40,9 +40,6 @@ Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the ac
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes for authentication | Clerk's public key, used by the Clerk Next.js SDK. |
 | `CLERK_SECRET_KEY` | Yes for authentication | Clerk's server-side secret. Keep private. |
 | `ADMIN_EMAIL` | Yes for admin access | The primary verified Clerk email allowed to administer the blog. |
-| `ADMIN_SESSION_SECRET` | Yes for admin access | Random secret of at least 32 bytes used to hash email codes and sign the admin session cookie. Generate a secret; do not reuse the Clerk secret. |
-| `RESEND_API_KEY` | Yes for admin access | Resend API key used to deliver admin verification codes. Keep private. |
-| `ADMIN_OTP_FROM` | Yes for admin access | For no-domain testing, use `Praharaj Blog <onboarding@resend.dev>` and send only to the email address on your Resend account. For other recipients, use a sender on a domain verified with Resend. |
 | `MONGODB_URI` | Yes with MongoDB | MongoDB connection string. Keep private. |
 | `DATA_PROVIDER` | Optional | Registered provider name. Currently only `mongodb` is registered; defaults to `mongodb`. |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Needed for Drive uploads | Service account email used by the Drive API. |
@@ -50,9 +47,7 @@ Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the ac
 | `GOOGLE_DRIVE_FOLDER_ID` | Needed for Drive uploads | Destination folder ID. The service account must be allowed to add files to the folder (Shared Drive access may be needed). |
 | `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical public origin, e.g. `https://example.com`; used for metadata, canonical URLs, sitemap, robots, and share links. |
 
-Never commit `.env.local`, service account credentials, or production secrets. Generate `ADMIN_SESSION_SECRET` with a cryptographically secure random value of 32 bytes or more (for example, `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). Set the same value in each application instance so signed admin sessions work across deployments. The app can use an externally hosted cover image URL instead of Drive; uploaded covers use the Drive variables.
-
-For no-domain testing, create a Resend API key, keep `ADMIN_OTP_FROM="Praharaj Blog <onboarding@resend.dev>"`, and make sure `ADMIN_EMAIL` is the same address used to create the Resend account and is also the Clerk admin's primary verified email. Resend restricts its test sender to the Resend account owner's address. To send to a different recipient, verify a domain you control with Resend and change `ADMIN_OTP_FROM` to an address on that domain. Set these variables locally and in Vercel Project Settings > Environment Variables, then restart local development or redeploy Vercel. Copy the value of `ADMIN_SESSION_SECRET` from your local `.env` into Vercel, or generate a different stable secret there; keep it the same across deployments. If `RESEND_API_KEY` is missing, admin code delivery fails closed and the dashboard remains inaccessible.
+Never commit `.env.local`, service account credentials, or production secrets. The app can use an externally hosted cover image URL instead of Drive; uploaded covers use the Drive variables.
 
 ## How to use the site
 
@@ -67,14 +62,12 @@ For no-domain testing, create a Resend API key, keep `ADMIN_OTP_FROM="Praharaj B
 ### Administrator
 
 1. Sign in through the site with the Clerk account whose primary, verified email is `ADMIN_EMAIL`.
-2. Open `/admin`. If this Clerk session has not completed the admin code check, the site sends a six-character uppercase alphanumeric one-time code to `ADMIN_EMAIL` when **Send verification code** is selected on `/admin-verify`.
-3. Enter the code within ten minutes. A correct code creates a signed, HttpOnly admin session cookie tied to that Clerk session. Admin authorization expires after 72 hours, even if the Clerk session remains active; signing out of Clerk also invalidates the admin cookie because it is bound to that Clerk session ID.
-4. Codes are single-use, limited to five guesses, with a 60-second resend cooldown and a maximum of five sends per hour. MongoDB stores only an HMAC of the code and automatically expires challenge/rate-limit data.
-5. After verification, choose a new post or edit an existing one in `/admin`.
-6. Add a title, summary, body, topic, optional comma-separated tags, and optional cover image. Cover images may be supplied as an HTTP(S) URL or uploaded from the device to Google Drive. Add up to ten labelled HTTP(S) links to appear at the end of the post.
-7. Use the editor's write/preview tabs and **Preview full post** control to review the work. The editor warns before leaving with unsaved edits.
-8. Choose **Save as draft** or **Publish**. Public listing, post pages, sitemap entries, and SEO metadata use published posts; drafts remain for admin editing.
-9. Edit or delete posts from the admin dashboard. Every admin page and write API checks the server-verified Clerk identity and the signed 72-hour code session; hiding admin controls in the UI is not the security boundary.
+2. Open `/admin`; admin access is granted when that verified primary email matches `ADMIN_EMAIL`.
+3. Choose a new post or edit an existing one in `/admin`.
+4. Add a title, summary, body, topic, optional comma-separated tags, and optional cover image. Cover images may be supplied as an HTTP(S) URL or uploaded from the device to Google Drive. Add up to ten labelled HTTP(S) links to appear at the end of the post.
+5. Use the editor's write/preview tabs and **Preview full post** control to review the work. The editor warns before leaving with unsaved edits.
+6. Choose **Save as draft** or **Publish**. Public listing, post pages, sitemap entries, and SEO metadata use published posts; drafts remain for admin editing.
+7. Edit or delete posts from the admin dashboard. Every admin page and write API checks the server-verified Clerk identity; hiding admin controls in the UI is not the security boundary.
 
 ## Request and publishing workflows
 
@@ -84,15 +77,12 @@ Browser page / client component
   +-- public reads -------> lib/queries.ts ------+
   +-- post writes --------> lib/posts.ts --------+--> lib/data/index.ts
   +-- engagement ---------> lib/engagement.ts ----+        |
-  +-- admin email code ---> verification API -----+        +--> MongoDB / Mongoose
-                                                           +--> Resend email API
+                                                           +--> MongoDB / Mongoose
 ```
 
 - Server-rendered pages use the same service facade as API routes. Keep Mongo query syntax and Mongoose documents inside the Mongo adapter.
 - Admin create/update/delete APIs validate input and require `getAdminContext()`.
-- Admin login is step-up verification: after Clerk sign-in, the server checks the verified primary email against `ADMIN_EMAIL`; a one-time email code must then be verified before `/admin` or any privileged write is authorized. The signed HttpOnly admin cookie is bound to the Clerk user and current Clerk session, and expires after 72 hours. This is an application-level admin authorization session; Clerk's general reader session settings are unchanged.
-- Admin verification codes are sent through Resend. MongoDB stores a keyed hash, expiry, failed attempts, and per-admin send limits; the raw code is never persisted. Set `RESEND_API_KEY`, `ADMIN_OTP_FROM`, and `ADMIN_SESSION_SECRET` before attempting admin verification.
-- `/admin-verify` requests and checks one-time codes; its endpoints are `/api/admin/verification/request` and `/api/admin/verification/verify`.
+- Admin login uses Clerk authentication and grants access when the signed-in account's verified primary email matches `ADMIN_EMAIL`.
 - Reader comments, likes, and reviews use Clerk identity. Guests can read public posts but cannot submit engagement actions.
 - Post counters are maintained by engagement services for sorting and display. The adapter owns persistence details and returns plain application values.
 - Post media is stored in Google Drive; only the Drive file ID is persisted for uploaded covers. `/api/media/[fileId]` streams the file through the server.
@@ -105,7 +95,7 @@ Browser page / client component
 - `lib/data/index.ts` defines the app-facing `DataProvider` shape, registers providers, and selects `DATA_PROVIDER` (default: `mongodb`).
 - `lib/data/mongodb/` is the MongoDB adapter. It contains connection setup, Mongoose models, query operations, post mutations, social operations, and engagement counters.
 - `lib/queries.ts`, `lib/posts.ts`, and `lib/engagement.ts` are stable service facades used by the app. Keep imports from pages and API routes pointed at these facades (or the provider facade for sitemap reads), not at adapter internals.
-- The adapter contract is inferred from the Mongo adapter, so implementing an adapter means supplying the same operation names and compatible input/output types. This includes storing and consuming the admin OTP challenge and enforcing its expiry, attempt limit, resend cooldown, and hourly send cap.
+- The adapter contract is inferred from the Mongo adapter, so implementing an adapter means supplying the same operation names and compatible input/output types.
 
 ### Add a SQL or Supabase adapter
 
@@ -114,7 +104,7 @@ Browser page / client component
 3. Preserve app behavior: public listing includes published posts only; search, topic, sorting, and pagination are honored; comments allow one reply level; a reader has one like and one review per post; writes enforce ownership/admin rules; and engagement counters stay current.
 4. Register the adapter in the `providers` map in `lib/data/index.ts` under a stable key such as `supabase`.
 5. Add provider credentials to local and production environments, select it with `DATA_PROVIDER=supabase`, and update this README's environment table.
-6. Build and migrate existing records before directing production traffic to the new provider. Preserve IDs or map them consistently: application code treats IDs as opaque strings. Migrate posts, comments, likes, reviews, views, cover references, and counter values as applicable. Implement short-lived OTP challenge storage and rate limiting in the new provider too.
+6. Build and migrate existing records before directing production traffic to the new provider. Preserve IDs or map them consistently: application code treats IDs as opaque strings. Migrate posts, comments, likes, reviews, views, cover references, and counter values as applicable.
 7. Check the adapter against the app workflows: public post listing/detail, all sorts and filters, pagination, admin dashboard and CRUD, likes, views, comments/replies/deletion, reviews/deletion, and sitemap generation.
 
 Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. MongoDB remains the only registered provider until another implementation is added.
@@ -130,7 +120,6 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | `app/page.tsx` | Homepage: hero, featured post, topic highlights, filters, recent post batches, and pagination controls. |
 | `app/blog/[slug]/page.tsx` | Published article page, article SEO, sharing/reading controls, engagement, and related posts. |
 | `app/admin/page.tsx` | Protected admin dashboard and post list. |
-| `app/admin-verify/page.tsx` | Step-up email-code verification for the configured admin identity. |
 | `app/admin/posts/new/page.tsx` | New draft/post editor page. |
 | `app/admin/posts/[id]/edit/page.tsx` | Existing post editor page. |
 | `app/about/page.tsx` | About page. |
@@ -150,8 +139,6 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | Path | Responsibility |
 | --- | --- |
 | `app/api/posts/route.ts` | Public post list endpoint (`GET`) and admin post creation (`POST`). |
-| `app/api/admin/verification/request/route.ts` | Admin-only six-character code generation, rate limits, and Resend delivery. |
-| `app/api/admin/verification/verify/route.ts` | Validates and consumes a code, then sets the 72-hour admin session cookie. |
 | `app/api/posts/[id]/route.ts` | Admin post read/update/delete operations. |
 | `app/api/posts/[id]/view/route.ts` | Record a post view. |
 | `app/api/posts/[id]/like/route.ts` | Toggle the signed-in reader's like. |
@@ -180,7 +167,6 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | `components/blog/ReviewSection.tsx` | Post rating/review UI. |
 | `components/blog/ViewTracker.tsx` | Client-side post view tracking. |
 | `components/admin/PostEditor.tsx` | Admin draft/publish editor, preview, cover controls, tags, and up to ten end-of-post links. |
-| `components/admin/AdminVerificationForm.tsx` | Request/resend and submit the admin email code. |
 | `components/admin/DeleteButton.tsx` | Admin delete confirmation/action. |
 | `components/layout/Navbar.tsx` | Main navigation and desktop/mobile menu composition. |
 | `components/layout/MobileMenu.tsx` | Responsive small-screen navigation. |
@@ -200,21 +186,17 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | `lib/data/mongodb/models/Like.ts` | Like schema. |
 | `lib/data/mongodb/models/Review.ts` | Review schema. |
 | `lib/data/mongodb/models/View.ts` | View tracking schema. |
-| `lib/data/mongodb/models/AdminOtpChallenge.ts` | Hashed admin code, expiry, guess count, and resend-rate state with TTL cleanup. |
 | `lib/data/mongodb/queries.ts` | Public/admin reads, sorting, filtering, related content, and sitemap reads. |
 | `lib/data/mongodb/posts.ts` | Create/update/delete post operations. |
 | `lib/data/mongodb/social.ts` | Comment, review, ownership, and sitemap operations. |
 | `lib/data/mongodb/engagement.ts` | Like/view operations and post counter updates. |
-| `lib/data/mongodb/security.ts` | Atomic admin code issue/consume operations and resend/attempt limits. |
 | `lib/queries.ts` | Read-service exports consumed by the app. |
 | `lib/posts.ts` | Post mutation service exports. |
 | `lib/engagement.ts` | Engagement service exports. |
 | `lib/validators.ts` | Zod schemas and types for post input/patch validation. |
 | `lib/constants.ts` | Topic list, sort choices, image MIME types, and upload size. |
-| `lib/auth.ts` | Clerk identity, verified-email admin eligibility, and signed admin-session checks. |
-| `lib/admin-session.ts` | HMAC code hashing, signed 72-hour token creation, and cookie verification. |
-| `lib/admin-page-auth.ts` | Admin page guard that sends eligible admins to code verification. |
-| `lib/email/admin-verification.ts` | Responsive branded HTML and plain-text email containing the copy/paste code. |
+| `lib/auth.ts` | Clerk identity and verified-email admin eligibility. |
+| `lib/admin-page-auth.ts` | Admin page guard based on the verified Clerk email allowlist. |
 | `lib/drive.ts` | Google Drive upload and private file streaming helpers. |
 | `lib/site.ts` | Site name, description, canonical URL, author/contact, and social links. |
 | `lib/utils.ts` | Formatting and shared utility helpers. |
@@ -227,7 +209,7 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 - `next.config.mjs`: Next.js image formats, compression, and security headers.
 - `tailwind.config.ts`: Tailwind theme and content paths.
 - `postcss.config.mjs`: Tailwind and Autoprefixer setup.
-- `middleware.ts`: Clerk sign-in protection for `/admin`; app-level admin OTP checks run in server page/API guards.
+- `middleware.ts`: Clerk sign-in protection for `/admin`; app-level admin email checks run in server page/API guards.
 - `.env.local`: local secrets and environment configuration; do not commit.
 
 ## SEO, accessibility, and media

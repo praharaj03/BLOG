@@ -8,7 +8,7 @@ import { DeleteButton } from "@/components/admin/DeleteButton";
 export const metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 export default async function AdminDashboard() {
-  // Non-admins get a 404; eligible admins verify their email code first.
+  // Non-admins get a 404.
   await requireAdminPageContext();
 
   const { totals, daily, posts } = await getAdminDashboard();

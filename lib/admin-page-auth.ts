@@ -1,10 +1,9 @@
-import { notFound, redirect } from "next/navigation";
-import { getAdminContext, getAdminIdentity } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { getAdminContext } from "@/lib/auth";
 
-/** Page guard: eligible admins without the 72-hour email-code session go to OTP. */
+/** Keep admin pages private from signed-in accounts outside ADMIN_EMAIL. */
 export async function requireAdminPageContext() {
   const context = await getAdminContext();
   if (context) return context;
-  if (await getAdminIdentity()) redirect("/admin-verify");
   notFound();
 }
