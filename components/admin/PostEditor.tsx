@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ExternalLink,
   Bold,
   ImagePlus,
   Italic,
@@ -33,6 +34,7 @@ export type EditorInitial = {
   coverFileId: string | null;
   coverUrl: string | null;
   coverAlt: string;
+  links: { label: string; url: string }[];
 };
 
 const EMPTY: EditorInitial = {
@@ -45,6 +47,7 @@ const EMPTY: EditorInitial = {
   coverFileId: null,
   coverUrl: null,
   coverAlt: "",
+  links: [],
 };
 
 export function PostEditor({
@@ -176,6 +179,7 @@ export function PostEditor({
     const content = contentRef.current?.innerHTML ?? form.content;
     const contentText = contentRef.current?.innerText ?? content.replace(/<[^>]*>/g, " ");
     const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
+    const links = form.links.filter((link) => link.label.trim() || link.url.trim());
     if (title.length < 3) {
       setError("Add a post title with at least 3 characters.");
       return;
@@ -190,6 +194,14 @@ export function PostEditor({
     }
     if (tags.some((tag) => tag.length > 30)) {
       setError("Each tag must be 30 characters or fewer.");
+      return;
+    }
+    if (links.length > 10) {
+      setError("Add no more than 10 links.");
+      return;
+    }
+    if (links.some((link) => !link.label.trim() || !/^https?:\/\//i.test(link.url.trim()))) {
+      setError("Each link needs a label and a valid HTTP or HTTPS URL.");
       return;
     }
     if (form.coverUrl) {
@@ -213,6 +225,7 @@ export function PostEditor({
       content,
       topic: form.topic,
       tags,
+      links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
       status,
       coverFileId: form.coverFileId,
       coverUrl: form.coverUrl,
@@ -408,6 +421,49 @@ export function PostEditor({
                 ))}
               </select>
             </label>
+
+            <div className="space-y-3 border-t border-white/[0.06] pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs uppercase tracking-wider text-slate-500">Links at end of post</span>
+                <span className="text-xs text-slate-600">{form.links.length}/10</span>
+              </div>
+              {form.links.map((link, index) => (
+                <div key={index} className="space-y-2 rounded-xl border border-white/[0.06] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-500">Link {index + 1}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove link ${index + 1}`}
+                      onClick={() => set("links", form.links.filter((_, i) => i !== index))}
+                      className="rounded p-1 text-slate-500 hover:text-rose-300"
+                    ><X size={14} /></button>
+                  </div>
+                  <input
+                    value={link.label}
+                    onChange={(event) => set("links", form.links.map((item, i) => i === index ? { ...item, label: event.target.value } : item))}
+                    placeholder="Link title"
+                    maxLength={80}
+                    aria-label={`Link ${index + 1} title`}
+                    className="input"
+                  />
+                  <input
+                    type="url"
+                    value={link.url}
+                    onChange={(event) => set("links", form.links.map((item, i) => i === index ? { ...item, url: event.target.value } : item))}
+                    placeholder="https://example.com"
+                    aria-label={`Link ${index + 1} URL`}
+                    className="input"
+                  />
+                </div>
+              ))}
+              {form.links.length < 10 ? (
+                <button
+                  type="button"
+                  onClick={() => set("links", [...form.links, { label: "", url: "" }])}
+                  className="btn-ghost w-full"
+                ><ExternalLink size={14} /> Add a link</button>
+              ) : null}
+            </div>
 
             <label className="block">
               <span className="text-xs uppercase tracking-wider text-slate-500">Tags</span>

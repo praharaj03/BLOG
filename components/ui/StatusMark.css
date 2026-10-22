@@ -1,0 +1,41 @@
+.status-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.status-mark__glyph {
+  flex: none;
+  overflow: visible;
+  color: #86efac;
+}
+
+.status-mark__track,
+.status-mark__arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.status-mark__track { opacity: 0.2; }
+
+.status-mark__arc {
+  stroke-dasharray: 42 18;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation: status-mark-spin 1.1s linear infinite;
+}
+
+.status-mark__label { color: #94a3b8; }
+
+@keyframes status-mark-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-mark__arc { animation: none; }
+  .status-mark__track { opacity: 0.5; }
+}

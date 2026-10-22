@@ -9,7 +9,7 @@ export function Hero() {
         <div className="relative">
           <span aria-hidden="true" className="absolute -left-6 -top-10 -z-10 h-20 w-20 rounded-full bg-ocean-400/[0.09] blur-2xl sm:-left-10 sm:-top-12 sm:h-28 sm:w-28" />
           <p className="animate-rise text-xs font-semibold uppercase tracking-[0.18em] text-ocean-400">
-            A personal journal on engineering
+            A journal of ideas, insights, and stories across every topic
           </p>
           <h1 className="animate-rise mt-5 max-w-3xl text-5xl font-medium leading-[1.08] tracking-tight text-slate-50 sm:text-7xl [animation-delay:80ms]">
             Notes from the{" "}
@@ -17,8 +17,8 @@ export function Hero() {
           </h1>
         </div>
         <p className="animate-rise max-w-sm rounded-[2rem] border border-white/[0.06] bg-white/[0.025] px-6 py-5 text-base leading-7 text-slate-400 md:mb-1 [animation-delay:160ms]">
-          Practical lessons from building software: the decisions, the details, and what I learned
-          along the way.
+          Ideas, insights, and stories from whatever sparks curiosity—across technology, culture,
+          life, and beyond.
         </p>
       </div>
     </section>

@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Menu, X } from "lucide-react";
+import "./MobileMenu.css";
 
-type Link = { href: string; label: string; external?: boolean };
+type NavLink = { href: string; label: string; external?: boolean };
 
-export function MobileMenu({ links }: { links: Link[] }) {
+export function MobileMenu({ links }: { links: NavLink[] }) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  // Close on Escape and when the viewport grows past the mobile breakpoint.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    const onResize = () => window.innerWidth >= 768 && setOpen(false);
+    setMounted(true);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onResize = () => {
+      if (window.innerWidth >= 768) setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
     return () => {
@@ -20,37 +27,54 @@ export function MobileMenu({ links }: { links: Link[] }) {
     };
   }, []);
 
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
+
   return (
     <div className="md:hidden">
       <button
         type="button"
-        aria-label={open ? "Close menu" : "Open menu"}
+        aria-label={open ? "Close navigation menu" : "Open navigation menu"}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-slate-200 transition hover:border-ocean-400"
+        aria-controls="mobile-staggered-menu"
+        onClick={() => setOpen((value) => !value)}
+        className={`mobile-menu-toggle ${open ? "mobile-menu-toggle--open" : ""}`}
       >
-        {open ? <X size={18} /> : <Menu size={18} />}
+        <span>{open ? "Close" : "Menu"}</span>
+        {open ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
       </button>
 
-      <div
-        className={`absolute inset-x-0 top-[4.25rem] origin-top rounded-2xl border border-stone-200 bg-trench shadow-xl shadow-black/30 transition-all duration-300 ${
-          open ? "visible scale-y-100 opacity-100" : "invisible scale-y-95 opacity-0"
-        }`}
+      {mounted ? createPortal(<div
+        id="mobile-staggered-menu"
+        className={`mobile-menu-overlay ${open ? "mobile-menu-overlay--open" : ""}`}
+        aria-hidden={!open}
+        inert={!open}
+        onClick={() => setOpen(false)}
       >
-        <nav className="flex flex-col p-3">
-          {links.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              onClick={() => setOpen(false)}
-              {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="rounded-md px-4 py-3 text-slate-300 transition hover:bg-stone-100 hover:text-ocean-300"
-            >
-              {l.label}
-            </a>
-          ))}
+        <div className="mobile-menu-layers" aria-hidden="true">
+          <span /><span /><span />
+        </div>
+        <nav aria-label="Mobile navigation" className="mobile-menu-panel" onClick={(event) => event.stopPropagation()}>
+          <p className="mobile-menu-kicker">Explore</p>
+          <ul className="mobile-menu-list">
+            {links.map((link, index) => (
+              <li key={link.href} style={{ "--menu-index": index } as React.CSSProperties}>
+                <a
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                >
+                  <span className="mobile-menu-number">{String(index + 1).padStart(2, "0")}</span>
+                  <span>{link.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mobile-menu-caption">Ideas, insights, and stories across every topic.</p>
         </nav>
-      </div>
+      </div>, document.body) : null}
     </div>
   );
 }

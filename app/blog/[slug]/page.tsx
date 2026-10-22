@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock, Eye } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink, Eye } from "lucide-react";
 import { getAdminContext, getIdentity } from "@/lib/auth";
 import { getPostBySlug, getPostComments, getPostReviews, hasLiked } from "@/lib/queries";
 import { site } from "@/lib/site";
@@ -11,6 +11,7 @@ import { LikeButton } from "@/components/blog/LikeButton";
 import { ViewTracker } from "@/components/blog/ViewTracker";
 import { ReviewSection } from "@/components/blog/ReviewSection";
 import { CommentSection } from "@/components/blog/CommentSection";
+import { ArticleZoom } from "@/components/blog/ArticleZoom";
 
 type Params = Promise<{ slug: string }>;
 
@@ -67,7 +68,7 @@ export default async function PostPage({ params }: { params: Params }) {
   };
 
   return (
-    <article className="mx-auto max-w-3xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16">
+    <article className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-8 sm:px-6 sm:pt-12 lg:px-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -84,7 +85,8 @@ export default async function PostPage({ params }: { params: Params }) {
         </p>
       ) : null}
 
-      <header className="animate-rise mt-6">
+      <header className={`animate-rise mt-6 grid items-center gap-8 lg:gap-12 ${post.coverUrl || post.coverFileId ? "lg:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]" : ""}`}>
+        <div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="chip border-ocean-400/30 bg-ocean-400/10 text-ocean-200">{post.topic}</span>
           {post.tags.map((t) => (
@@ -99,24 +101,47 @@ export default async function PostPage({ params }: { params: Params }) {
           <span className="inline-flex items-center gap-1.5"><Clock size={14} />{post.readingTime} min read</span>
           <span className="inline-flex items-center gap-1.5"><Eye size={14} />{compact(post.viewCount)} views</span>
         </div>
+        </div>
+        {post.coverUrl || post.coverFileId ? (
+          <figure className="animate-rise overflow-hidden rounded-2xl border border-white/[0.06] bg-trench [animation-delay:120ms]">
+            <a
+              href={post.coverUrl || `/api/media/${post.coverFileId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open cover image for ${post.title}`}
+              className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-400"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={post.coverUrl || `/api/media/${post.coverFileId}`}
+                alt={post.coverAlt || post.title}
+                className="aspect-[4/3] w-full object-cover transition duration-500 hover:scale-[1.02] sm:aspect-[16/10] lg:aspect-[4/3]"
+              />
+            </a>
+          </figure>
+        ) : null}
       </header>
 
-      {post.coverUrl || post.coverFileId ? (
-        <figure className="animate-rise mt-10 overflow-hidden rounded-2xl border border-white/[0.06] [animation-delay:120ms]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={post.coverUrl || `/api/media/${post.coverFileId}`}
-            alt={post.coverAlt || post.title}
-            className="w-full object-cover"
-          />
-        </figure>
-      ) : null}
-
-      <div className="mt-12">
+      <ArticleZoom>
         <Markdown>{post.content}</Markdown>
-      </div>
+        {post.links?.length ? (
+          <section aria-labelledby="post-links-title" className="mt-12 border-t border-white/[0.08] pt-8">
+            <h2 id="post-links-title" className="text-xl font-semibold">Links &amp; resources</h2>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+              {post.links.map((link, index) => (
+                <li key={`${link.url}-${index}`}>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className="group flex min-h-14 items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-trench/70 px-4 py-3 text-sm text-slate-300 transition hover:border-ocean-400/40 hover:bg-ocean-400/[0.04] hover:text-ocean-200">
+                    <span className="break-words">{link.label}</span>
+                    <ExternalLink size={15} className="shrink-0 text-slate-500 transition group-hover:text-ocean-300" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </ArticleZoom>
 
-      <div className="mt-12 flex flex-wrap items-center gap-4 border-y border-white/[0.06] py-6">
+      <div className="mx-auto mt-12 flex w-full max-w-4xl flex-wrap items-center gap-4 border-y border-white/[0.06] py-6">
         <LikeButton
           postId={post.id}
           initialLiked={liked}

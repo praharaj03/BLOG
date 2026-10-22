@@ -8,6 +8,7 @@ export interface PostAttrs {
   content: string;
   topic: Topic;
   tags: string[];
+  links: { label: string; url: string }[];
   coverImage: { fileId?: string; url?: string; alt: string } | null;
   status: "draft" | "published";
   publishedAt: Date | null;
@@ -35,6 +36,11 @@ const postSchema = new Schema(
     content: { type: String, required: true },
     topic: { type: String, enum: TOPICS, required: true, index: true },
     tags: { type: [String], default: [], index: true },
+    links: {
+      type: [{ label: { type: String, required: true, trim: true, maxlength: 80 }, url: { type: String, required: true, trim: true, maxlength: 2048 } }],
+      default: [],
+      validate: [(value: unknown[]) => value.length <= 10, "A post can have at most 10 links"],
+    },
     coverImage: {
       type: { fileId: String, url: String, alt: String },
       default: null,

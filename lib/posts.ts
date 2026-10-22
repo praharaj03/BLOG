@@ -28,6 +28,7 @@ export async function createPost(input: PostInput) {
     content: input.content,
     topic: input.topic,
     tags: input.tags,
+    links: input.links,
     coverImage: input.coverUrl
       ? { url: input.coverUrl, alt: input.coverAlt ?? "" }
       : input.coverFileId
@@ -49,6 +50,7 @@ export async function updatePost(id: string, patch: PostPatch) {
   if (patch.excerpt !== undefined) post.excerpt = patch.excerpt;
   if (patch.topic !== undefined) post.topic = patch.topic;
   if (patch.tags !== undefined) post.tags = patch.tags;
+  if (patch.links !== undefined) post.links = patch.links;
   if (patch.content !== undefined) {
     post.content = patch.content;
     post.readingTime = readingTime(patch.content);

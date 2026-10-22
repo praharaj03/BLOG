@@ -16,6 +16,10 @@ export const postInput = z.object({
     ),
   topic: z.enum(TOPICS),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(30)).max(10).default([]),
+  links: z.array(z.object({
+    label: z.string().trim().min(1).max(80),
+    url: z.string().url().max(2048).refine((value) => /^https?:\/\//i.test(value), "Links must use HTTP or HTTPS"),
+  })).max(10).default([]),
   coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
   coverUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value), "Image link must use HTTP or HTTPS").nullable().optional(),
   coverAlt: z.string().trim().max(200).optional().default(""),

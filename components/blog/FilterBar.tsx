@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Search, X } from "lucide-react";
+import { ChevronDown, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { SORT_OPTIONS, TOPICS } from "@/lib/constants";
 
 // URL is the source of truth, so filters are shareable and survive refresh.
@@ -16,6 +16,7 @@ export function FilterBar() {
   const topic = params.get("topic") ?? "";
   const urlQ = params.get("q") ?? "";
   const [q, setQ] = useState(urlQ);
+  const [topicMenuOpen, setTopicMenuOpen] = useState(false);
   const firstRun = useRef(true);
 
   function push(patch: Record<string, string | null>) {
@@ -93,30 +94,55 @@ export function FilterBar() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="relative flex flex-wrap items-center gap-3">
         <button
-          onClick={() => push({ topic: null })}
-          className={`chip ${
-            !topic
-              ? "border-ocean-500/60 bg-ocean-500/10 text-ocean-300"
-              : "border-stone-300 text-slate-400 hover:border-ocean-500/60 hover:text-ocean-300"
-          }`}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={topicMenuOpen}
+          onClick={() => setTopicMenuOpen((open) => !open)}
+          className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-trench px-4 py-2 text-sm text-slate-200 transition hover:border-ocean-400/60 hover:text-ocean-200"
         >
-          All topics
+          <SlidersHorizontal size={15} />
+          <span>Topic: {topic || "All topics"}</span>
+          <ChevronDown size={14} className={`text-slate-500 transition ${topicMenuOpen ? "rotate-180" : ""}`} />
         </button>
-        {TOPICS.map((t) => (
-          <button
-            key={t}
-            onClick={() => push({ topic: t })}
-            className={`chip ${
-              topic === t
-                ? "border-ocean-500/60 bg-ocean-500/10 text-ocean-300"
-                : "border-stone-300 text-slate-400 hover:border-ocean-500/60 hover:text-ocean-300"
-            }`}
-          >
-            {t}
+        {topic ? (
+          <button onClick={() => push({ topic: null })} className="text-xs text-ocean-300 transition hover:text-ocean-200">
+            Clear filter
           </button>
-        ))}
+        ) : null}
+        <div
+          aria-hidden={!topicMenuOpen}
+          inert={!topicMenuOpen}
+          className={`topic-menu absolute left-0 top-full z-30 w-[min(22rem,calc(100vw-2rem))] ${topicMenuOpen ? "topic-menu--open" : ""}`}
+        >
+          <div role="dialog" aria-label="Choose a topic" className="topic-menu__panel rounded-2xl border border-white/10 bg-[#0c110e] shadow-2xl shadow-black/50">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-100">Filter by topic</p>
+                <p className="mt-0.5 text-xs text-slate-500">Choose a topic to filter posts</p>
+              </div>
+              <button type="button" onClick={() => setTopicMenuOpen(false)} aria-label="Close topic filter" className="rounded-full p-2 text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200"><X size={16} /></button>
+            </div>
+            <div className="topic-menu__items max-h-72 overflow-y-auto p-2">
+              <button
+                type="button"
+                aria-pressed={!topic}
+                onClick={() => { push({ topic: null }); setTopicMenuOpen(false); }}
+                className={`topic-menu__item ${!topic ? "topic-menu__item--active" : ""}`}
+              >All topics</button>
+              {TOPICS.map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  aria-pressed={topic === item}
+                  onClick={() => { push({ topic: item }); setTopicMenuOpen(false); }}
+                  className={`topic-menu__item ${topic === item ? "topic-menu__item--active" : ""}`}
+                >{item}</button>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

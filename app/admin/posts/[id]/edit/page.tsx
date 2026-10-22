@@ -38,6 +38,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
           content: post.content,
           topic: post.topic,
           tags: post.tags,
+          links: post.links ?? [],
           status: post.status,
           coverFileId: post.coverFileId,
           coverUrl: post.coverUrl,
