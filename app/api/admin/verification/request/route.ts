@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { data } from "@/lib/data";
 import { getAdminIdentity } from "@/lib/auth";
 import { hashAdminOtp } from "@/lib/admin-session";
+import { createAdminVerificationEmail } from "@/lib/email/admin-verification";
 
 export const runtime = "nodejs";
 
@@ -52,16 +53,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Too many codes requested. Try again in an hour." }, { status: 429 });
   }
 
-  const message = `Your Praharaj Blog admin verification code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`;
+  const email = createAdminVerificationEmail(code);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from,
       to: [identity.email],
-      subject: "Your admin verification code",
-      text: message,
-      html: `<div style="font-family:Arial,sans-serif;color:#17221b;max-width:520px;margin:auto"><h2>Admin verification</h2><p>Use this code to access the blog admin area:</p><p style="font-size:28px;font-weight:700;letter-spacing:8px;padding:16px;background:#f1f5f2;border-radius:8px;text-align:center">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),

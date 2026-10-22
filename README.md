@@ -42,7 +42,7 @@ Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the ac
 | `ADMIN_EMAIL` | Yes for admin access | The primary verified Clerk email allowed to administer the blog. |
 | `ADMIN_SESSION_SECRET` | Yes for admin access | Random secret of at least 32 bytes used to hash email codes and sign the admin session cookie. Generate a secret; do not reuse the Clerk secret. |
 | `RESEND_API_KEY` | Yes for admin access | Resend API key used to deliver admin verification codes. Keep private. |
-| `ADMIN_OTP_FROM` | Yes for admin access | Verified Resend sender, e.g. `Praharaj Blog <security@example.com>`. The sender domain must be configured in Resend. |
+| `ADMIN_OTP_FROM` | Yes for admin access | For no-domain testing, use `Praharaj Blog <onboarding@resend.dev>` and send only to the email address on your Resend account. For other recipients, use a sender on a domain verified with Resend. |
 | `MONGODB_URI` | Yes with MongoDB | MongoDB connection string. Keep private. |
 | `DATA_PROVIDER` | Optional | Registered provider name. Currently only `mongodb` is registered; defaults to `mongodb`. |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Needed for Drive uploads | Service account email used by the Drive API. |
@@ -52,7 +52,7 @@ Open `http://localhost:3000`. To enter `/admin`, sign in with Clerk using the ac
 
 Never commit `.env.local`, service account credentials, or production secrets. Generate `ADMIN_SESSION_SECRET` with a cryptographically secure random value of 32 bytes or more (for example, `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). Set the same value in each application instance so signed admin sessions work across deployments. The app can use an externally hosted cover image URL instead of Drive; uploaded covers use the Drive variables.
 
-For admin email verification, create a Resend API key, verify the sender domain in Resend, set `RESEND_API_KEY` and `ADMIN_OTP_FROM`, then set `ADMIN_EMAIL` to the same verified primary email used by the Clerk admin account. Configure these variables in both local development and the production host. If any are missing, admin code delivery fails closed and the dashboard remains inaccessible.
+For no-domain testing, create a Resend API key, keep `ADMIN_OTP_FROM="Praharaj Blog <onboarding@resend.dev>"`, and make sure `ADMIN_EMAIL` is the same address used to create the Resend account and is also the Clerk admin's primary verified email. Resend restricts its test sender to the Resend account owner's address. To send to a different recipient, verify a domain you control with Resend and change `ADMIN_OTP_FROM` to an address on that domain. Set these variables locally and in Vercel Project Settings > Environment Variables, then restart local development or redeploy Vercel. Copy the value of `ADMIN_SESSION_SECRET` from your local `.env` into Vercel, or generate a different stable secret there; keep it the same across deployments. If `RESEND_API_KEY` is missing, admin code delivery fails closed and the dashboard remains inaccessible.
 
 ## How to use the site
 
@@ -214,6 +214,7 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | `lib/auth.ts` | Clerk identity, verified-email admin eligibility, and signed admin-session checks. |
 | `lib/admin-session.ts` | HMAC code hashing, signed 72-hour token creation, and cookie verification. |
 | `lib/admin-page-auth.ts` | Admin page guard that sends eligible admins to code verification. |
+| `lib/email/admin-verification.ts` | Responsive branded HTML and plain-text email containing the copy/paste code. |
 | `lib/drive.ts` | Google Drive upload and private file streaming helpers. |
 | `lib/site.ts` | Site name, description, canonical URL, author/contact, and social links. |
 | `lib/utils.ts` | Formatting and shared utility helpers. |
