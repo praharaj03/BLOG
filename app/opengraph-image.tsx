@@ -25,10 +25,10 @@ export default function OpenGraphImage() {
           <div style={{ width: 54, height: 54, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4ade8066", borderRadius: 14, fontSize: 27, letterSpacing: 0 }}>AP</div>
           {site.name}
         </div>
-        <div style={{ marginTop: 58, maxWidth: 950, fontSize: 72, lineHeight: 1.08, fontWeight: 600, letterSpacing: -3 }}>
+        <div style={{ display: "flex", marginTop: 58, maxWidth: 950, fontSize: 72, lineHeight: 1.08, fontWeight: 600, letterSpacing: -3 }}>
           Ideas, insights, and stories across every topic.
         </div>
-        <div style={{ marginTop: 32, fontSize: 27, color: "#94a3b8" }}>A personal blog by {site.name}</div>
+        <div style={{ display: "flex", marginTop: 32, fontSize: 27, color: "#94a3b8" }}>A personal blog by {site.name}</div>
       </div>
     ),
     { ...size },
