@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { BarChart3, Eye, Heart, MessageCircle, Pencil, Plus, Star, FileText } from "lucide-react";
-import { getAdminContext } from "@/lib/auth";
+import { requireAdminPageContext } from "@/lib/admin-page-auth";
 import { getAdminDashboard } from "@/lib/queries";
 import { compact, formatDate } from "@/lib/utils";
 import { DeleteButton } from "@/components/admin/DeleteButton";
@@ -9,9 +8,8 @@ import { DeleteButton } from "@/components/admin/DeleteButton";
 export const metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 export default async function AdminDashboard() {
-  // Non-admins get a 404, so the dashboard's existence isn't revealed.
-  const admin = await getAdminContext();
-  if (!admin) notFound();
+  // Non-admins get a 404; eligible admins verify their email code first.
+  await requireAdminPageContext();
 
   const { totals, daily, posts } = await getAdminDashboard();
   const maxDaily = Math.max(1, ...daily.map((d) => d.views));

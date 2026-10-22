@@ -34,8 +34,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const q = sp.q?.slice(0, 100).trim() || undefined;
   const page = Math.max(1, Number(sp.page) || 1);
 
-  const { items, pages, total } = await listPosts({ sort, topic, q, page, limit: 9 });
-  const featured = !topic && !q && page === 1 && sort === "latest" ? items[0] : undefined;
+  const { items, total } = await listPosts({ sort, topic, q, page, limit: 5 });
+  // Keep a single result in the post grid so it is always visible as a post card.
+  // The featured layout is used when there are other posts to browse below it.
+  const featured = !topic && !q && page === 1 && sort === "latest" && items.length > 1 ? items[0] : undefined;
   const visibleItems = featured ? items.slice(1) : items;
 
   return (
@@ -82,16 +84,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </div>
         ) : null}
 
-        {pages > 1 ? (
+        {page > 1 || total - page * 5 >= 5 ? (
           <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
             {page > 1 ? (
-              <Link href={pageHref({ sort, topic, q }, page - 1)} className="btn-ghost">← Previous</Link>
+              <Link href={pageHref({ sort, topic, q }, page - 1)} className="btn-ghost">Previous five</Link>
             ) : null}
-            <span className="px-3 text-sm text-slate-500">
-              Page {page} of {pages}
-            </span>
-            {page < pages ? (
-              <Link href={pageHref({ sort, topic, q }, page + 1)} className="btn-ghost">Next →</Link>
+            {total - page * 5 >= 5 ? (
+              <Link href={pageHref({ sort, topic, q }, page + 1)} className="btn-primary">Show more</Link>
             ) : null}
           </nav>
         ) : null}

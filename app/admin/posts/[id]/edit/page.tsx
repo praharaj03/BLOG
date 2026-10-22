@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getAdminContext } from "@/lib/auth";
+import { requireAdminPageContext } from "@/lib/admin-page-auth";
 import { getPostById } from "@/lib/queries";
 import { isObjectId } from "@/lib/utils";
 import { PostEditor } from "@/components/admin/PostEditor";
@@ -11,7 +11,7 @@ import { DeleteButton } from "@/components/admin/DeleteButton";
 export const metadata = { title: "Edit post", robots: { index: false, follow: false } };
 
 export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await getAdminContext())) notFound();
+  await requireAdminPageContext();
 
   const { id } = await params;
   if (!isObjectId(id)) notFound();
