@@ -2,10 +2,13 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   ExternalLink,
   Bold,
+  Clock,
+  Eye,
   ImagePlus,
   Italic,
   Link2,
@@ -22,6 +25,9 @@ import {
 } from "lucide-react";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES, TOPICS, type Topic } from "@/lib/constants";
 import { Markdown } from "@/components/blog/Markdown";
+import { PostCover } from "@/components/blog/PostCover";
+import { readingTime } from "@/lib/utils";
+import { site } from "@/lib/site";
 
 export type EditorInitial = {
   id?: string;
@@ -60,9 +66,13 @@ export function PostEditor({
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
   const selectionRef = useRef<Range | null>(null);
+  const previewTriggerRef = useRef<HTMLButtonElement>(null);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const previewDialogRef = useRef<HTMLElement>(null);
   const [form, setForm] = useState<EditorInitial>(initial ?? EMPTY);
   const [tagText, setTagText] = useState((initial?.tags ?? []).join(", "));
-  const [tab, setTab] = useState<"write" | "preview">("write");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [coverSource, setCoverSource] = useState<"link" | "device">(
     initial?.coverUrl ? "link" : "device",
   );
@@ -71,6 +81,45 @@ export function PostEditor({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    previewCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPreviewOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        previewDialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previewTriggerRef.current?.focus();
+    };
+  }, [previewOpen]);
 
   const set = <K extends keyof EditorInitial>(key: K, value: EditorInitial[K]) => {
     setDirty(true);
@@ -188,7 +237,7 @@ export function PostEditor({
     }
   }
 
-  async function save(status: "draft" | "published", preview = false) {
+  async function save(status: "draft" | "published") {
     const title = form.title.trim();
     const content = contentRef.current?.innerHTML ?? form.content;
     const contentText = contentRef.current?.innerText ?? content.replace(/<[^>]*>/g, " ");
@@ -268,10 +317,6 @@ export function PostEditor({
     setDirty(false);
     setForm((current) => ({ ...current, id: current.id ?? data?.id, status }));
     router.refresh();
-    if (preview && typeof data?.slug === "string") {
-      router.push(`/blog/${data.slug}`);
-      return;
-    }
     setSuccess(status === "published" ? "Post published successfully." : "Draft saved successfully.");
   }
 
@@ -308,25 +353,18 @@ export function PostEditor({
 
           <div className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-2">
-              <div role="tablist" className="flex gap-1">
-                {(["write", "preview"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t}
-                    onClick={() => setTab(t)}
-                    className={`rounded-lg px-3 py-1.5 text-sm capitalize transition ${
-                      tab === t ? "bg-ocean-400/15 text-ocean-200" : "text-slate-500 hover:text-slate-300"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              <span className="px-3 py-1.5 text-sm text-slate-300">Write</span>
+              <button
+                ref={previewTriggerRef}
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="rounded-lg px-3 py-1.5 text-sm text-slate-400 transition hover:bg-ocean-400/10 hover:text-ocean-200"
+              >
+                Preview
+              </button>
               <span className="text-xs text-slate-600">Rich text editor</span>
             </div>
-            <div className={tab === "write" ? "" : "hidden"}>
+            <div>
               <div
                 role="toolbar"
                 aria-label="Text formatting"
@@ -429,11 +467,6 @@ export function PostEditor({
                 {initialEditorContent}
               </div>
             </div>
-            {tab === "preview" ? (
-              <div className="min-h-[24rem] p-5">
-                {form.content.trim() ? <Markdown>{form.content}</Markdown> : <p className="text-sm text-slate-600">Nothing to preview yet.</p>}
-              </div>
-            ) : null}
           </div>
         </div>
 
@@ -605,8 +638,8 @@ export function PostEditor({
           <div className="card space-y-3 p-5">
             <p className="text-xs uppercase tracking-wider text-slate-500">Status: {isPublished ? "Published" : "Draft"}</p>
             <p aria-live="polite" className={`text-xs ${dirty ? "text-amber-300" : "text-slate-600"}`}>{dirty ? "Unsaved changes" : "All changes saved"}</p>
-            <button type="button" className="btn-ghost w-full" disabled={saving || uploading} onClick={() => save(form.status, true)}>
-              Preview full post
+            <button type="button" className="btn-ghost w-full" onClick={() => setPreviewOpen(true)}>
+              Preview
             </button>
             <button type="button" className="btn w-full" disabled={saving || uploading} onClick={() => save("published")}>
               {saving ? "Saving…" : isPublished ? "Save changes" : "Publish"}
@@ -619,6 +652,112 @@ export function PostEditor({
           </div>
         </aside>
       </div>
+      {mounted && previewOpen ? createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#080b09]/95 p-2 backdrop-blur-md sm:p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPreviewOpen(false);
+          }}
+        >
+          <section
+            ref={previewDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="post-preview-title"
+            className="flex h-[96dvh] min-h-0 w-full max-w-[1200px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0c110e] shadow-2xl shadow-black/60 motion-safe:animate-rise sm:h-[90dvh] sm:rounded-3xl"
+          >
+            <header className="z-10 flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#0c110e] px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <Eye size={18} className="shrink-0 text-ocean-300" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h2 id="post-preview-title" className="text-sm font-semibold text-slate-100">
+                    Post Preview
+                  </h2>
+                  <p className="hidden text-xs text-slate-500 sm:block">
+                    Preview how your post will appear to readers
+                  </p>
+                </div>
+                <span className="hidden rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-2.5 py-1 text-[11px] text-amber-300 sm:inline-flex">
+                  Draft Preview
+                </span>
+              </div>
+              <button
+                ref={previewCloseRef}
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close preview"
+                className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-white/[0.06] hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-400"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <article className="mx-auto w-full max-w-5xl px-5 py-7 sm:px-10 sm:py-10 lg:px-14">
+                <header>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="chip border-ocean-400/30 bg-ocean-400/10 text-ocean-200">{form.topic}</span>
+                    {tagText.split(",").map((tag) => tag.trim()).filter(Boolean).map((tag, index) => (
+                      <span
+                        key={`${tag}-${index}`}
+                        className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs text-slate-400"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                  <h1 className="mt-5 break-words text-3xl font-bold leading-tight text-slate-100 sm:text-4xl lg:text-5xl">
+                    {form.title.trim() || "Untitled post"}
+                  </h1>
+                  {form.excerpt.trim() ? (
+                    <p className="mt-4 text-lg leading-8 text-slate-400">{form.excerpt.trim()}</p>
+                  ) : null}
+                  <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-500">
+                    <span>By <strong className="font-medium text-slate-300">{site.name}</strong></span>
+                    <span className="text-amber-300">Draft preview</span>
+                    <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden="true" />{readingTime(form.content)} min read</span>
+                  </div>
+                </header>
+                {form.coverUrl || form.coverFileId ? (
+                  <figure className="relative mt-8 aspect-[16/9] overflow-hidden rounded-2xl border border-white/[0.06] bg-trench">
+                    <PostCover
+                      src={form.coverUrl || `/api/media/${form.coverFileId}`}
+                      alt={form.coverAlt || form.title}
+                      sizes="(max-width: 1024px) 100vw, 1100px"
+                      className="object-cover"
+                    />
+                  </figure>
+                ) : null}
+                {form.content.trim() ? (
+                  <div className="md mt-8 min-w-0 break-words text-slate-200 [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_img]:mx-auto [&_img]:h-auto [&_img]:max-w-full">
+                    <Markdown>{form.content}</Markdown>
+                  </div>
+                ) : null}
+                {form.links.some((link) => link.label.trim() && link.url.trim()) ? (
+                  <section aria-labelledby="preview-links-title" className="mt-12 border-t border-white/[0.08] pt-8">
+                    <h2 id="preview-links-title" className="text-xl font-semibold text-slate-100">Links &amp; resources</h2>
+                    <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                      {form.links.filter((link) => link.label.trim() && link.url.trim()).map((link, index) => (
+                        <li key={`${link.url}-${index}`} className="min-w-0">
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group flex min-h-14 items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-trench/70 px-4 py-3 text-sm text-slate-300 transition hover:border-ocean-400/40 hover:bg-ocean-400/[0.04] hover:text-ocean-200"
+                          >
+                            <span className="break-all">{link.label}</span>
+                            <ExternalLink size={15} className="shrink-0 text-slate-500 transition group-hover:text-ocean-300" aria-hidden="true" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </article>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
     </form>
   );
 }

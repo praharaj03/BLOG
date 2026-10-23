@@ -27,7 +27,7 @@ export async function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 md:flex">
+        <nav className="hidden items-center gap-5 lg:flex">
           {links.map((l) => (
             <a
               key={l.href}

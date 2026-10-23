@@ -17,7 +17,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
   useEffect(() => {
     setMounted(true);
     const onResize = () => {
-      if (window.innerWidth >= 768) setOpen(false);
+      if (window.innerWidth >= 1024) setOpen(false);
     };
     window.addEventListener("resize", onResize);
     return () => {
@@ -27,7 +27,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
 
   useEffect(() => {
     if (!open) {
-      if (wasOpen.current && window.matchMedia("(max-width: 767px)").matches) toggleRef.current?.focus();
+      if (wasOpen.current && window.matchMedia("(max-width: 1023px)").matches) toggleRef.current?.focus();
       wasOpen.current = false;
       return;
     }
@@ -63,7 +63,7 @@ export function MobileMenu({ links }: { links: NavLink[] }) {
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         ref={toggleRef}
         type="button"
