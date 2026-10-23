@@ -1,8 +1,12 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
 import { TOPICS, type Topic } from "@/lib/constants";
+import { site } from "@/lib/site";
 
 export interface PostAttrs {
   title: string;
+  authorName: string;
+  writingRequestId?: string;
+  authorUserId?: string;
   slug: string;
   excerpt: string;
   content: string;
@@ -31,6 +35,9 @@ export type PostDocument = PostAttrs & {
 const postSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 160 },
+    authorName: { type: String, required: true, trim: true, maxlength: 120, default: site.name },
+    writingRequestId: { type: String, sparse: true, unique: true },
+    authorUserId: { type: String, index: true },
     slug: { type: String, required: true, unique: true, index: true },
     excerpt: { type: String, default: "", maxlength: 320 },
     content: { type: String, required: true },

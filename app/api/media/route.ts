@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { getAdminContext } from "@/lib/auth";
+import { getAdminContext, getIdentity } from "@/lib/auth";
 import { uploadToDrive } from "@/lib/drive";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/constants";
+import { getMyWritingRequest, isWritingBanned } from "@/lib/writing";
 
 type DriveErrorDetails = {
   httpStatus?: number;
@@ -115,7 +116,16 @@ function getUploadError(error: unknown): { message: string; status: number; reas
 // Admin-only: uploads a cover image to Google Drive. Only the Drive file id is stored in Mongo.
 export async function POST(req: Request) {
   const admin = await getAdminContext();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) {
+    const identity = await getIdentity();
+    if (!identity || (await isWritingBanned(identity.userId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const request = await getMyWritingRequest(identity.userId);
+    if (!request || request.status !== "writing") {
+      return NextResponse.json({ error: "Approved writing access is required." }, { status: 403 });
+    }
+  }
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

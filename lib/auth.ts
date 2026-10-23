@@ -2,7 +2,7 @@ import { currentUser } from "@clerk/nextjs/server";
 
 export type AdminContext = { userId: string; email: string };
 
-export type Identity = { userId: string; name: string; imageUrl: string };
+export type Identity = { userId: string; name: string; email: string; imageUrl: string };
 
 /** The signed-in account whose primary, verified email matches ADMIN_EMAIL. */
 export async function getAdminContext(): Promise<AdminContext | null> {
@@ -31,5 +31,7 @@ export async function getIdentity(): Promise<Identity | null> {
   if (!user) return null;
   const name =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Reader";
-  return { userId: user.id, name, imageUrl: user.imageUrl ?? "" };
+  const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
+  const email = primary?.verification?.status === "verified" ? primary.emailAddress : "";
+  return { userId: user.id, name, email, imageUrl: user.imageUrl ?? "" };
 }

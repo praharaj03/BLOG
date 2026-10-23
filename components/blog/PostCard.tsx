@@ -31,7 +31,7 @@ export function PostCard({ post, index = 0 }: { post: PublicPost; index?: number
 
       <div className="flex flex-1 flex-col p-5">
         <p className="text-xs text-slate-500">
-          {formatDate(post.publishedAt)} · {post.readingTime} min read
+          {formatDate(post.publishedAt)} · {post.readingTime} min read · By {post.authorName}
         </p>
         <h2 className="mt-2 line-clamp-2 font-serif text-xl font-semibold leading-snug text-slate-100 transition group-hover:text-ocean-300">
           {post.title}

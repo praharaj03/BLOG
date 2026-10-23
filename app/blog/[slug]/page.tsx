@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title: post.title,
       description,
       publishedTime: post.publishedAt ?? undefined,
+      authors: [post.authorName],
       tags: post.tags,
       images: [image || `${site.url}/opengraph-image`],
     },
@@ -73,7 +74,7 @@ export default async function PostPage({ params }: { params: Params }) {
     description: post.excerpt || site.description,
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,
-    author: { "@type": "Person", name: site.name, url: site.portfolio },
+    author: { "@type": "Person", name: post.authorName },
     keywords: post.tags.join(", "),
     articleSection: post.topic,
     image: post.coverUrl || (post.coverFileId ? `${site.url}/api/media/${post.coverFileId}` : undefined),
@@ -109,7 +110,7 @@ export default async function PostPage({ params }: { params: Params }) {
         <h1 className="mt-5 text-3xl font-bold leading-tight sm:text-5xl">{post.title}</h1>
         {post.excerpt ? <p className="mt-4 text-lg leading-8 text-slate-400">{post.excerpt}</p> : null}
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-500">
-          <span>By <strong className="font-medium text-slate-300">{site.name}</strong></span>
+          <span>By <strong className="font-medium text-slate-300">{post.authorName}</strong></span>
           <span>{formatDate(post.publishedAt)}</span>
           <span className="inline-flex items-center gap-1.5"><Clock size={14} />{post.readingTime} min read</span>
           <span className="inline-flex items-center gap-1.5"><Eye size={14} />{compact(post.viewCount)} views</span>

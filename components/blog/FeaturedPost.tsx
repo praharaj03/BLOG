@@ -16,6 +16,7 @@ export function FeaturedPost({ post }: { post: PublicPost }) {
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
             <span>{formatDate(post.publishedAt)}</span>
             <span className="inline-flex items-center gap-1.5"><Clock size={14} />{post.readingTime} min read</span>
+            <span>By {post.authorName}</span>
           </div>
           <span className="mt-7 inline-flex items-center gap-2 text-sm font-medium text-ocean-300">Read featured post <ArrowUpRight size={16} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
         </div>

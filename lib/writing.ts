@@ -1,0 +1,290 @@
+import { connectDB } from "@/lib/data/mongodb/db";
+import { Post } from "@/lib/data/mongodb/models/Post";
+import { Review } from "@/lib/data/mongodb/models/Review";
+import {
+  WritingBan,
+  WritingRequest,
+  type WritingRequestDocument,
+  type WritingRequestStatus,
+} from "@/lib/data/mongodb/models/WritingRequest";
+import { createPost } from "@/lib/data/mongodb/posts";
+import { site } from "@/lib/site";
+import type { PostInput } from "@/lib/validators";
+
+const serialize = (request: WritingRequestDocument) => ({
+  id: String(request._id),
+  userId: request.userId,
+  name: request.name,
+  email: request.email,
+  status: request.status,
+  active: request.active,
+  draft: request.draft,
+  postId: request.postId,
+  requestedAt: request.requestedAt.toISOString(),
+  submittedAt: request.submittedAt?.toISOString() ?? null,
+  resolvedAt: request.resolvedAt?.toISOString() ?? null,
+});
+
+export async function isWritingBanned(userId: string) {
+  await connectDB();
+  return Boolean(await WritingBan.exists({ userId }));
+}
+
+export async function getMyWritingRequest(userId: string) {
+  await connectDB();
+  const request = await WritingRequest.findOne({ userId, active: true }).lean<WritingRequestDocument>();
+  return request ? serialize(request) : null;
+}
+
+export async function requestWritingAccess(identity: { userId: string; name: string; email: string }) {
+  await connectDB();
+  if (!identity.email) throw new Error("A verified email address is required to request writing access.");
+  if (await WritingBan.exists({ userId: identity.userId })) {
+    throw new Error("Your writing access has been restricted.");
+  }
+  const existing = await WritingRequest.findOne({ userId: identity.userId, active: true }).lean();
+  if (existing) throw new Error("You already have an active writing request.");
+
+  const request = await WritingRequest.create({
+    userId: identity.userId,
+    name: identity.name.slice(0, 120),
+    email: identity.email.slice(0, 320),
+  });
+  return String(request._id);
+}
+
+export async function saveWritingDraft(userId: string, draft: PostInput, submit: boolean) {
+  await connectDB();
+  if (await WritingBan.exists({ userId })) throw new Error("Your writing access has been restricted.");
+
+  const update: Record<string, unknown> = {
+    draft: { ...draft, status: "draft" },
+  };
+  if (submit) {
+    update.status = "submitted";
+    update.submittedAt = new Date();
+  }
+  const request = await WritingRequest.findOneAndUpdate(
+    { userId, active: true, status: "writing" },
+    { $set: update },
+    { new: true },
+  ).lean<WritingRequestDocument>();
+  if (!request) throw new Error("There is no approved writing request to update.");
+  return serialize(request);
+}
+
+export async function getAdminWritingQueues() {
+  await connectDB();
+  const [requests, submissions, bans, approvedHistory, allPosts] = await Promise.all([
+    WritingRequest.find({ active: true, status: "requested" })
+      .sort({ requestedAt: 1, _id: 1 })
+      .lean<WritingRequestDocument[]>(),
+    WritingRequest.find({ active: true, status: "submitted" })
+      .sort({ submittedAt: 1, _id: 1 })
+      .lean<WritingRequestDocument[]>(),
+    WritingBan.find({}).sort({ bannedAt: -1 }).lean(),
+    WritingRequest.find({
+      $or: [
+        { status: { $in: ["writing", "submitted", "published"] } },
+        { approvedAt: { $ne: null } },
+      ],
+    })
+      .sort({ requestedAt: -1 })
+      .lean<WritingRequestDocument[]>(),
+    Post.find({})
+      .select("_id title slug authorName authorUserId status updatedAt")
+      .sort({ updatedAt: -1 })
+      .lean<{
+        _id: import("mongoose").Types.ObjectId;
+        title: string;
+        slug: string;
+        authorName?: string;
+        authorUserId?: string;
+        status: "draft" | "published";
+        updatedAt: Date;
+      }[]>(),
+  ]);
+  const participants = new Map<string, { userId: string; requestId: string; name: string; email: string }>();
+  for (const request of approvedHistory) {
+    if (!participants.has(request.userId)) {
+      participants.set(request.userId, {
+        userId: request.userId,
+        requestId: String(request._id),
+        name: request.name,
+        email: request.email,
+      });
+    }
+  }
+  const ids = [...participants.keys()];
+  const participantPosts = ids.length
+    ? await Post.find({ authorUserId: { $in: ids } })
+      .select("_id authorUserId status")
+      .lean<{ _id: import("mongoose").Types.ObjectId; authorUserId: string; status: string }[]>()
+    : [];
+  const postIdsByUser = new Map<string, string[]>();
+  const publishedCounts = new Map<string, number>();
+  for (const post of participantPosts) {
+    if (!postIdsByUser.has(post.authorUserId)) postIdsByUser.set(post.authorUserId, []);
+    postIdsByUser.get(post.authorUserId)!.push(String(post._id));
+    if (post.status === "published") {
+      publishedCounts.set(post.authorUserId, (publishedCounts.get(post.authorUserId) ?? 0) + 1);
+    }
+  }
+  const postIds = participantPosts.map((post) => post._id);
+  const ratings = postIds.length
+    ? await Review.aggregate<{ _id: import("mongoose").Types.ObjectId; average: number }>([
+      { $match: { postId: { $in: postIds } } },
+      { $group: { _id: "$postId", average: { $avg: "$rating" } } },
+    ])
+    : [];
+  const ratingByPost = new Map(ratings.map((rating) => [String(rating._id), rating.average]));
+  const bannedUsers = new Set(bans.map((ban) => ban.userId));
+  return {
+    requests: requests.map(serialize),
+    submissions: submissions.map(serialize),
+    bans: bans.map((ban) => ({
+      userId: ban.userId,
+      name: ban.name,
+      email: ban.email,
+      bannedAt: ban.bannedAt.toISOString(),
+    })),
+    participants: [...participants.values()].map((participant) => {
+      const postIdsForUser = postIdsByUser.get(participant.userId) ?? [];
+      const averages = postIdsForUser
+        .map((postId) => ratingByPost.get(postId))
+        .filter((rating): rating is number => typeof rating === "number");
+      return {
+        ...participant,
+        publishedCount: publishedCounts.get(participant.userId) ?? 0,
+        pendingCount: submissions.filter((submission) => submission.userId === participant.userId).length,
+        averageRating: averages.length
+          ? averages.reduce((sum, rating) => sum + rating, 0) / averages.length
+          : null,
+        banned: bannedUsers.has(participant.userId),
+      };
+    }),
+    posts: allPosts.map((post) => ({
+      id: String(post._id),
+      title: post.title,
+      slug: post.slug,
+      authorName: post.authorName || site.name,
+      authorUserId: post.authorUserId ?? null,
+      status: post.status,
+      updatedAt: post.updatedAt.toISOString(),
+    })),
+  };
+}
+
+export async function getAdminWritingRequest(requestId: string) {
+  await connectDB();
+  const request = await WritingRequest.findById(requestId).lean<WritingRequestDocument>();
+  return request ? serialize(request) : null;
+}
+
+export async function updateSubmittedWriting(requestId: string, draft: PostInput) {
+  await connectDB();
+  const request = await WritingRequest.findOneAndUpdate(
+    { _id: requestId, active: true, status: "submitted" },
+    { $set: { draft: { ...draft, status: "draft" } } },
+    { new: true },
+  ).lean<WritingRequestDocument>();
+  if (!request) throw new Error("This submission is no longer awaiting review.");
+  return serialize(request);
+}
+
+export async function actOnWritingRequest(
+  requestId: string,
+  action: "approve" | "decline" | "cancel" | "publish" | "ban",
+) {
+  await connectDB();
+  const request = await WritingRequest.findById(requestId);
+  if (!request) return null;
+
+  if (action === "approve") {
+    if (request.status !== "requested" || !request.active) throw new Error("This request is no longer awaiting approval.");
+    if (await WritingBan.exists({ userId: request.userId })) throw new Error("This participant is banned.");
+    request.status = "writing";
+    request.approvedAt = new Date();
+    await request.save();
+    return { status: request.status };
+  }
+  if (action === "decline") {
+    if (!request.active || !["requested", "submitted"].includes(request.status)) {
+      throw new Error("This request can no longer be declined.");
+    }
+    request.status = "declined";
+    request.active = false;
+    request.resolvedAt = new Date();
+    await request.save();
+    return { status: request.status };
+  }
+  if (action === "cancel") {
+    if (!request.active || !["requested", "writing", "submitted"].includes(request.status)) {
+      throw new Error("This request can no longer be cancelled.");
+    }
+    request.status = "cancelled";
+    request.active = false;
+    request.resolvedAt = new Date();
+    await request.save();
+    return { status: request.status };
+  }
+  if (action === "ban") {
+    await WritingBan.updateOne(
+      { userId: request.userId },
+      { $set: { name: request.name, email: request.email, bannedAt: new Date() } },
+      { upsert: true },
+    );
+    await WritingRequest.updateMany(
+      { userId: request.userId, active: true, status: { $in: ["requested", "writing"] } },
+      { $set: { active: false, status: "cancelled", resolvedAt: new Date() } },
+    );
+    return { status: "banned" };
+  }
+
+  if (request.status !== "submitted" || !request.active || !request.draft) {
+    throw new Error("This submission is no longer awaiting publication.");
+  }
+  const existingPost = await Post.findOne({ writingRequestId: String(request._id) });
+  if (existingPost && !existingPost.authorUserId) existingPost.authorUserId = request.userId;
+  const published = existingPost
+    ? (existingPost.status = "published", existingPost.publishedAt ??= new Date(), await existingPost.save(), existingPost)
+    : await createPost({ ...request.draft, status: "published" }, String(request._id), request.userId);
+
+  request.status = "published";
+  request.active = false;
+  request.postId = String(existingPost?._id ?? published.id);
+  request.resolvedAt = new Date();
+  await request.save();
+  return { status: request.status, postId: request.postId };
+}
+
+export async function withdrawWritingRequest(userId: string) {
+  await connectDB();
+  const request = await WritingRequest.findOneAndUpdate(
+    { userId, active: true, status: { $in: ["requested", "writing"] } },
+    { $set: { active: false, status: "withdrawn", resolvedAt: new Date() } },
+    { new: true },
+  ).lean<WritingRequestDocument>();
+  return request ? serialize(request) : null;
+}
+
+export async function unbanWritingParticipant(userId: string) {
+  await connectDB();
+  return (await WritingBan.deleteOne({ userId })).deletedCount > 0;
+}
+
+export function defaultWriterPost(name: string): PostInput {
+  return {
+    title: "",
+    authorName: name || site.name,
+    excerpt: "",
+    content: "",
+    topic: "Engineering",
+    tags: [],
+    links: [],
+    coverAlt: "",
+    status: "draft",
+  };
+}
+
+export type AdminWritingStatus = WritingRequestStatus;

@@ -7,6 +7,7 @@ import { View } from "./models/View";
 import { Like } from "./models/Like";
 import type { SortKey, Topic } from "../../constants";
 import { dayKey } from "../../utils";
+import { site } from "../../site";
 
 const SORTS: Record<SortKey, Record<string, 1 | -1>> = {
   latest: { publishedAt: -1 },
@@ -21,6 +22,7 @@ export function serializePost(p: PostDocument) {
   return {
     id: String(p._id),
     title: p.title,
+    authorName: p.authorName || site.name,
     slug: p.slug,
     excerpt: p.excerpt,
     content: p.content,

@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { TOPICS } from "./constants";
+import { site } from "./site";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 
 export const postInput = z.object({
   title: z.string().trim().min(3).max(160),
+  authorName: z.string().trim().min(1).max(120).default(site.name),
   excerpt: z.string().trim().max(320).default(""),
   content: z
     .string()

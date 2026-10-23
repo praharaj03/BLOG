@@ -29,9 +29,12 @@ export default async function AdminDashboard() {
           <p className="text-xs uppercase tracking-widest text-ocean-300">Dashboard</p>
           <h1 className="mt-2 text-3xl font-bold">Your blog at a glance</h1>
         </div>
-        <Link href="/admin/posts/new" className="btn">
-          <Plus size={16} /> New post
-        </Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href="/admin/requests" className="btn-ghost w-full sm:w-auto">Writing requests</Link>
+          <Link href="/admin/posts/new" className="btn w-full sm:w-auto">
+            <Plus size={16} /> New post
+          </Link>
+        </div>
       </div>
 
       <section className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-5">

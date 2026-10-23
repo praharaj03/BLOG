@@ -18,11 +18,18 @@ async function uniqueSlug(title: string): Promise<string> {
   return slug;
 }
 
-export async function createPost(input: PostInput) {
+export async function createPost(
+  input: PostInput,
+  writingRequestId?: string,
+  authorUserId?: string,
+) {
   await connectDB();
   const slug = await uniqueSlug(input.title);
   const doc = await Post.create({
     title: input.title,
+    authorName: input.authorName,
+    ...(writingRequestId ? { writingRequestId } : {}),
+    ...(authorUserId ? { authorUserId } : {}),
     slug,
     excerpt: input.excerpt,
     content: input.content,
@@ -47,6 +54,7 @@ export async function updatePost(id: string, patch: PostPatch) {
   if (!post) return null;
 
   if (patch.title !== undefined) post.title = patch.title;
+  if (patch.authorName !== undefined) post.authorName = patch.authorName;
   if (patch.excerpt !== undefined) post.excerpt = patch.excerpt;
   if (patch.topic !== undefined) post.topic = patch.topic;
   if (patch.tags !== undefined) post.tags = patch.tags;

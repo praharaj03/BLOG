@@ -34,6 +34,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
         initial={{
           id: post.id,
           title: post.title,
+          authorName: post.authorName,
           excerpt: post.excerpt,
           content: post.content,
           topic: post.topic,

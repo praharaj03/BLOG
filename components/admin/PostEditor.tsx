@@ -32,6 +32,7 @@ import { site } from "@/lib/site";
 export type EditorInitial = {
   id?: string;
   title: string;
+  authorName: string;
   excerpt: string;
   content: string;
   topic: Topic;
@@ -45,6 +46,7 @@ export type EditorInitial = {
 
 const EMPTY: EditorInitial = {
   title: "",
+  authorName: site.name,
   excerpt: "",
   content: "",
   topic: TOPICS[0],
@@ -59,9 +61,11 @@ const EMPTY: EditorInitial = {
 export function PostEditor({
   initial,
   initialEditorContent,
+  workflow = "admin",
 }: {
   initial?: EditorInitial;
   initialEditorContent?: ReactNode;
+  workflow?: "admin" | "participant" | "review";
 }) {
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -192,7 +196,7 @@ export function PostEditor({
       fieldErrors?: Record<string, unknown>;
       formErrors?: unknown;
     };
-    for (const field of ["title", "content", "excerpt", "topic", "tags"]) {
+    for (const field of ["title", "authorName", "content", "excerpt", "topic", "tags"]) {
       const messages = value.fieldErrors?.[field];
       if (Array.isArray(messages) && typeof messages[0] === "string") {
         return messages[0];
@@ -285,6 +289,7 @@ export function PostEditor({
     const isEdit = Boolean(form.id);
     const payload = {
       title,
+      authorName: form.authorName,
       excerpt: form.excerpt,
       content,
       topic: form.topic,
@@ -295,12 +300,28 @@ export function PostEditor({
       coverUrl: form.coverUrl,
       coverAlt: form.coverAlt,
     };
+    const participantAction = status === "published" ? "submit" : "save";
+    const reviewAction = { action: "update-submission", requestId: form.id, post: payload };
     let res: Response;
     try {
-      res = await fetch(isEdit ? `/api/posts/${form.id}` : "/api/posts", {
-        method: isEdit ? "PATCH" : "POST",
+      res = await fetch(
+        workflow === "participant"
+          ? "/api/writing/request"
+          : workflow === "review"
+            ? "/api/admin/writing"
+            : isEdit
+            ? `/api/posts/${form.id}`
+            : "/api/posts",
+        {
+        method: workflow === "participant" || (isEdit && workflow !== "review") ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(
+          workflow === "participant"
+            ? { action: participantAction, post: payload }
+            : workflow === "review"
+              ? reviewAction
+              : payload,
+        ),
       });
     } catch {
       setSaving(false);
@@ -317,7 +338,17 @@ export function PostEditor({
     setDirty(false);
     setForm((current) => ({ ...current, id: current.id ?? data?.id, status }));
     router.refresh();
-    setSuccess(status === "published" ? "Post published successfully." : "Draft saved successfully.");
+    setSuccess(
+      workflow === "participant"
+        ? status === "published"
+          ? "Publish request sent to the admin."
+          : "Writing draft saved."
+        : workflow === "review"
+          ? "Submission changes saved. It remains in the publish queue."
+          : status === "published"
+            ? "Post published successfully."
+            : "Draft saved successfully.",
+    );
   }
 
   const isPublished = form.status === "published";
@@ -341,6 +372,18 @@ export function PostEditor({
             required
             className="input !py-3.5 text-lg font-semibold"
           />
+          <label className="block">
+            <span className="sr-only">Author name</span>
+            <input
+              value={form.authorName}
+              onChange={(e) => set("authorName", e.target.value)}
+              placeholder="Author name"
+              aria-label="Author name"
+              maxLength={120}
+              required
+              className="input"
+            />
+          </label>
           <textarea
             value={form.excerpt}
             onChange={(e) => set("excerpt", e.target.value)}
@@ -636,16 +679,34 @@ export function PostEditor({
           </div>
 
           <div className="card space-y-3 p-5">
-            <p className="text-xs uppercase tracking-wider text-slate-500">Status: {isPublished ? "Published" : "Draft"}</p>
+            <p className="text-xs uppercase tracking-wider text-slate-500">
+              {workflow === "participant"
+                ? "Status: Writing draft"
+                : workflow === "review"
+                  ? "Status: Waiting for review"
+                  : `Status: ${isPublished ? "Published" : "Draft"}`}
+            </p>
             <p aria-live="polite" className={`text-xs ${dirty ? "text-amber-300" : "text-slate-600"}`}>{dirty ? "Unsaved changes" : "All changes saved"}</p>
             <button type="button" className="btn-ghost w-full" onClick={() => setPreviewOpen(true)}>
               Preview
             </button>
             <button type="button" className="btn w-full" disabled={saving || uploading} onClick={() => save("published")}>
-              {saving ? "Saving…" : isPublished ? "Save changes" : "Publish"}
+              {saving
+                ? "Saving…"
+                : workflow === "participant"
+                  ? "Raise publish request"
+                  : workflow === "review"
+                    ? "Save review changes"
+                    : isPublished
+                      ? "Save changes"
+                      : "Publish"}
             </button>
             <button type="button" className="btn-ghost w-full" disabled={saving || uploading} onClick={() => save("draft")}>
-              Save as draft
+              {workflow === "participant"
+                ? "Save writing draft"
+                : workflow === "review"
+                  ? "Save review changes"
+                  : "Save as draft"}
             </button>
             {error ? <p role="alert" className="text-sm text-rose-400">{error}</p> : null}
             {success ? <p role="status" className="text-sm text-ocean-300">{success}</p> : null}
@@ -712,7 +773,7 @@ export function PostEditor({
                     <p className="mt-4 text-lg leading-8 text-slate-400">{form.excerpt.trim()}</p>
                   ) : null}
                   <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-500">
-                    <span>By <strong className="font-medium text-slate-300">{site.name}</strong></span>
+                    <span>By <strong className="font-medium text-slate-300">{form.authorName.trim() || site.name}</strong></span>
                     <span className="text-amber-300">Draft preview</span>
                     <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden="true" />{readingTime(form.content)} min read</span>
                   </div>
