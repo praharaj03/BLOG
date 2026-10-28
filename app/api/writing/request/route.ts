@@ -56,8 +56,9 @@ export async function PATCH(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+  const participantComment = typeof body.participantComment === "string" ? body.participantComment : undefined;
   try {
-    const request = await saveWritingDraft(identity.userId, parsed.data, action === "submit");
+    const request = await saveWritingDraft(identity.userId, parsed.data, action === "submit", participantComment);
     return NextResponse.json({ request });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save your submission.";

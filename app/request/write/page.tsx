@@ -30,6 +30,7 @@ export default async function ParticipantWritePage() {
     coverUrl: draft?.coverUrl ?? null,
     coverAlt: draft?.coverAlt ?? "",
     links: draft?.links ?? [],
+    participantComment: request.participantComment ?? "",
   };
 
   return (

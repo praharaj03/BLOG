@@ -18,6 +18,7 @@ export interface WritingRequestAttrs {
   active: boolean;
   draft: PostInput | null;
   postId: string | null;
+  participantComment: string | null;
   requestedAt: Date;
   approvedAt: Date | null;
   submittedAt: Date | null;
@@ -39,6 +40,7 @@ const writingRequestSchema = new Schema(
     active: { type: Boolean, required: true, default: true },
     draft: { type: Schema.Types.Mixed, default: null },
     postId: { type: String, default: null },
+    participantComment: { type: String, default: null, maxlength: 1000 },
     requestedAt: { type: Date, required: true, default: Date.now },
     approvedAt: { type: Date, default: null },
     submittedAt: { type: Date, default: null },

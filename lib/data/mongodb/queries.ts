@@ -169,6 +169,26 @@ export async function getRelatedPosts(postId: string, topic: Topic, tags: string
   return docs.map((post) => ({ ...serializePost(post), content: "" }));
 }
 
+export async function getPostsByTopics(): Promise<Record<string, PublicPost[]>> {
+  await connectDB();
+  const docs = await Post.find({ status: "published" })
+    .select("-content")
+    .sort({ publishedAt: -1 })
+    .lean<PostDocument[]>();
+  
+  const postsByTopic: Record<string, PublicPost[]> = {};
+  for (const doc of docs) {
+    const post = { ...serializePost(doc), content: "" };
+    if (!postsByTopic[post.topic]) {
+      postsByTopic[post.topic] = [];
+    }
+    postsByTopic[post.topic].push(post);
+  }
+  
+  // Return plain JSON-serializable object (all ObjectIds and Dates already converted by serializePost)
+  return JSON.parse(JSON.stringify(postsByTopic));
+}
+
 export async function getPostReviews(postId: string, limit = 50) {
   await connectDB();
   const docs = await Review.find({ postId })

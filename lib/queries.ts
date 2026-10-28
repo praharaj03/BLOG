@@ -4,6 +4,7 @@ export const listPosts = data.listPosts;
 export const getPostBySlug = data.getPostBySlug;
 export const getPostById = data.getPostById;
 export const getRelatedPosts = data.getRelatedPosts;
+export const getPostsByTopics = data.getPostsByTopics;
 export const getPostReviews = data.getPostReviews;
 export const getPostComments = data.getPostComments;
 export const hasLiked = data.hasLiked;

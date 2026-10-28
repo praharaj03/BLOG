@@ -42,6 +42,7 @@ export type EditorInitial = {
   coverUrl: string | null;
   coverAlt: string;
   links: { label: string; url: string }[];
+  participantComment?: string;
 };
 
 const EMPTY: EditorInitial = {
@@ -56,6 +57,7 @@ const EMPTY: EditorInitial = {
   coverUrl: null,
   coverAlt: "",
   links: [],
+  participantComment: "",
 };
 
 export function PostEditor({
@@ -135,10 +137,37 @@ export function PostEditor({
     const warnBeforeLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
+      // Auto-save for participants before leaving
+      if (workflow === "participant") {
+        const content = contentRef.current?.innerHTML ?? form.content;
+        const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
+        const links = form.links.filter((link) => link.label.trim() || link.url.trim());
+        const payload = {
+          title: form.title,
+          authorName: form.authorName,
+          excerpt: form.excerpt,
+          content,
+          topic: form.topic,
+          tags,
+          links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
+          status: "draft" as const,
+          coverFileId: form.coverFileId,
+          coverUrl: form.coverUrl,
+          coverAlt: form.coverAlt,
+        };
+        // Use sendBeacon for reliable delivery during page unload
+        navigator.sendBeacon(
+          "/api/writing/request",
+          new Blob(
+            [JSON.stringify({ action: "save", post: payload })],
+            { type: "application/json" }
+          )
+        );
+      }
     };
     window.addEventListener("beforeunload", warnBeforeLeave);
     return () => window.removeEventListener("beforeunload", warnBeforeLeave);
-  }, [dirty]);
+  }, [dirty, workflow, form, tagText]);
 
   function syncEditorContent() {
     if (contentRef.current) set("content", contentRef.current.innerHTML);
@@ -210,6 +239,7 @@ export function PostEditor({
 
   async function uploadCover(file: File) {
     setError(null);
+    setSuccess(null);
     if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) {
       setError("Use a JPEG, PNG, WEBP or GIF image.");
       return;
@@ -225,17 +255,23 @@ export function PostEditor({
       const res = await fetch("/api/media", { method: "POST", body });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(typeof data?.error === "string" ? data.error : "Upload failed.");
+        const errorMsg = typeof data?.error === "string" ? data.error : "Upload failed.";
+        setError(errorMsg);
+        console.error("Upload error:", { status: res.status, error: errorMsg, data });
         return;
       }
       if (typeof data?.fileId !== "string" || !data.fileId) {
         setError("Google Drive did not return a file id. Please try again.");
+        console.error("Invalid response:", data);
         return;
       }
       set("coverUrl", null);
       set("coverFileId", data.fileId);
-    } catch {
-      setError("Could not reach the upload service. Check your connection and try again.");
+      setSuccess("Image uploaded successfully to Google Drive!");
+    } catch (err) {
+      const errorMsg = "Could not reach the upload service. Check your connection and try again.";
+      setError(errorMsg);
+      console.error("Upload exception:", err);
     } finally {
       setUploading(false);
     }
@@ -317,7 +353,7 @@ export function PostEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           workflow === "participant"
-            ? { action: participantAction, post: payload }
+            ? { action: participantAction, post: payload, participantComment: form.participantComment }
             : workflow === "review"
               ? reviewAction
               : payload,
@@ -381,8 +417,14 @@ export function PostEditor({
               aria-label="Author name"
               maxLength={120}
               required
-              className="input"
+              disabled={workflow === "participant"}
+              className="input disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {workflow === "participant" && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                Author name is set from your profile and cannot be changed.
+              </p>
+            )}
           </label>
           <textarea
             value={form.excerpt}
@@ -514,6 +556,25 @@ export function PostEditor({
         </div>
 
         <aside className="space-y-5">
+          {workflow === "participant" && (
+            <div className="card space-y-3 p-5 border-ocean-400/30 bg-ocean-400/[0.03]">
+              <label className="block">
+                <span className="text-xs uppercase tracking-wider text-ocean-300">Message to admin</span>
+                <textarea
+                  value={form.participantComment ?? ""}
+                  onChange={(e) => set("participantComment", e.target.value)}
+                  placeholder="Optional: Let the admin know about your post..."
+                  maxLength={1000}
+                  rows={3}
+                  className="input mt-2 resize-y"
+                />
+                <span className="mt-1.5 block text-xs text-slate-600">
+                  {(form.participantComment?.length ?? 0)}/1000 characters
+                </span>
+              </label>
+            </div>
+          )}
+
           <div className="card space-y-4 p-5">
             <label className="block">
               <span className="text-xs uppercase tracking-wider text-slate-500">Topic</span>
@@ -690,19 +751,27 @@ export function PostEditor({
             <button type="button" className="btn-ghost w-full" onClick={() => setPreviewOpen(true)}>
               Preview
             </button>
-            <button type="button" className="btn w-full" disabled={saving || uploading} onClick={() => save("published")}>
-              {saving
-                ? "Saving…"
-                : workflow === "participant"
-                  ? "Raise publish request"
-                  : workflow === "review"
-                    ? "Save review changes"
-                    : isPublished
-                      ? "Save changes"
-                      : "Publish"}
+            <button type="button" className="btn w-full disabled:opacity-50" disabled={saving || uploading} onClick={() => save("published")}>
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Saving…
+                </>
+              ) : workflow === "participant"
+                ? "Raise publish request"
+                : workflow === "review"
+                  ? "Save review changes"
+                  : isPublished
+                    ? "Save changes"
+                    : "Publish"}
             </button>
-            <button type="button" className="btn-ghost w-full" disabled={saving || uploading} onClick={() => save("draft")}>
-              {workflow === "participant"
+            <button type="button" className="btn-ghost w-full disabled:opacity-50" disabled={saving || uploading} onClick={() => save("draft")}>
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Saving…
+                </>
+              ) : workflow === "participant"
                 ? "Save writing draft"
                 : workflow === "review"
                   ? "Save review changes"

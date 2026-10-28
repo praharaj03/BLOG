@@ -3,20 +3,20 @@ import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import { isAdminUser } from "@/lib/auth";
 import { site } from "@/lib/site";
 import { MobileMenu } from "./MobileMenu";
+import { NavLinks } from "./NavLinks";
 
 export async function Navbar() {
   const admin = await isAdminUser();
 
   const links = [
-    { href: "/", label: "Blog" },
+    { href: "/", label: "Home" },
     { href: "/#topics", label: "Topics" },
-    ...(!admin ? [{ href: "/request", label: "Request" }] : []),
     { href: "/about", label: "About" },
     ...(admin ? [
       { href: "/admin", label: "Dashboard" },
       { href: "/admin/posts/new", label: "New post" },
       { href: "/admin/requests", label: "Writing queue" },
-    ] : []),
+    ] : [{ href: "/request", label: "Request" }]),
     { href: site.portfolio, label: "Portfolio", external: true },
   ];
 
@@ -33,16 +33,7 @@ export async function Navbar() {
         </Link>
 
         <nav className="hidden items-center gap-5 lg:flex">
-          {links.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="py-2 text-sm text-slate-400 transition-colors hover:text-ocean-300"
-            >
-              {l.label}
-            </a>
-          ))}
+          <NavLinks links={links} />
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">

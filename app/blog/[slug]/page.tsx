@@ -159,21 +159,6 @@ export default async function PostPage({ params }: { params: Params }) {
         ) : null}
       </ArticleZoom>
 
-      {relatedPosts.length ? (
-        <section aria-labelledby="continue-reading-heading" className="mx-auto mt-16 w-full max-w-6xl">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ocean-300">More to explore</p>
-              <h2 id="continue-reading-heading" className="mt-2 text-2xl font-semibold">Continue reading</h2>
-            </div>
-            <Link href="/#topics" className="text-sm text-slate-400 transition hover:text-ocean-200">Browse all posts</Link>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {relatedPosts.map((related, index) => <PostCard key={related.id} post={related} index={index} />)}
-          </div>
-        </section>
-      ) : null}
-
       <div className="mx-auto mt-12 flex w-full max-w-4xl flex-wrap items-center gap-4 border-y border-white/[0.06] py-6">
         <LikeButton
           postId={post.id}
@@ -201,6 +186,21 @@ export default async function PostPage({ params }: { params: Params }) {
         userId={identity?.userId ?? null}
         isAdmin={Boolean(admin)}
       />
+
+      {relatedPosts.length ? (
+        <section aria-labelledby="continue-reading-heading" className="mx-auto mt-16 w-full max-w-6xl">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ocean-300">More to explore</p>
+              <h2 id="continue-reading-heading" className="mt-2 text-2xl font-semibold">Continue reading</h2>
+            </div>
+            <Link href="/#topics" className="text-sm text-slate-400 transition hover:text-ocean-200">Browse all posts</Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedPosts.map((related, index) => <PostCard key={related.id} post={related} index={index} />)}
+          </div>
+        </section>
+      ) : null}
     </article>
   );
 }

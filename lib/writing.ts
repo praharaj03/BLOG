@@ -20,6 +20,7 @@ const serialize = (request: WritingRequestDocument) => ({
   active: request.active,
   draft: request.draft,
   postId: request.postId,
+  participantComment: request.participantComment,
   requestedAt: request.requestedAt.toISOString(),
   submittedAt: request.submittedAt?.toISOString() ?? null,
   resolvedAt: request.resolvedAt?.toISOString() ?? null,
@@ -45,6 +46,20 @@ export async function requestWritingAccess(identity: { userId: string; name: str
   const existing = await WritingRequest.findOne({ userId: identity.userId, active: true }).lean();
   if (existing) throw new Error("You already have an active writing request.");
 
+  // Check if participant (non-admin) has reached draft limit
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const isAdmin = identity.email.trim().toLowerCase() === adminEmail;
+  
+  if (!isAdmin) {
+    const activeCount = await WritingRequest.countDocuments({
+      userId: identity.userId,
+      active: true,
+    });
+    if (activeCount >= 3) {
+      throw new Error("You can only have 3 drafts at a time. Please submit or delete an existing draft.");
+    }
+  }
+
   const request = await WritingRequest.create({
     userId: identity.userId,
     name: identity.name.slice(0, 120),
@@ -53,13 +68,16 @@ export async function requestWritingAccess(identity: { userId: string; name: str
   return String(request._id);
 }
 
-export async function saveWritingDraft(userId: string, draft: PostInput, submit: boolean) {
+export async function saveWritingDraft(userId: string, draft: PostInput, submit: boolean, participantComment?: string) {
   await connectDB();
   if (await WritingBan.exists({ userId })) throw new Error("Your writing access has been restricted.");
 
   const update: Record<string, unknown> = {
     draft: { ...draft, status: "draft" },
   };
+  if (participantComment !== undefined) {
+    update.participantComment = participantComment.slice(0, 1000);
+  }
   if (submit) {
     update.status = "submitted";
     update.submittedAt = new Date();
@@ -276,7 +294,7 @@ export async function unbanWritingParticipant(userId: string) {
 export function defaultWriterPost(name: string): PostInput {
   return {
     title: "",
-    authorName: name || site.name,
+    authorName: name && name.trim() ? name : site.name,
     excerpt: "",
     content: "",
     topic: "Engineering",

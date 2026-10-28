@@ -13,6 +13,7 @@ const mongodb = {
   getPostBySlug: queries.getPostBySlug,
   getPostById: queries.getPostById,
   getRelatedPosts: queries.getRelatedPosts,
+  getPostsByTopics: queries.getPostsByTopics,
   getPostReviews: queries.getPostReviews,
   getPostComments: queries.getPostComments,
   hasLiked: queries.hasLiked,
