@@ -11,6 +11,7 @@ import * as social from "./mongodb/social";
 const mongodb = {
   listPosts: queries.listPosts,
   getPostBySlug: queries.getPostBySlug,
+  getPostByShareToken: queries.getPostByShareToken,
   getPostById: queries.getPostById,
   getRelatedPosts: queries.getRelatedPosts,
   getPostsByTopics: queries.getPostsByTopics,

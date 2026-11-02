@@ -1,4 +1,5 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
+import { randomUUID } from "node:crypto";
 import { TOPICS, type Topic } from "@/lib/constants";
 import { site } from "@/lib/site";
 
@@ -8,6 +9,7 @@ export interface PostAttrs {
   writingRequestId?: string;
   authorUserId?: string;
   slug: string;
+  shareToken?: string;
   excerpt: string;
   content: string;
   topic: Topic;
@@ -39,6 +41,7 @@ const postSchema = new Schema(
     writingRequestId: { type: String, sparse: true, unique: true },
     authorUserId: { type: String, index: true },
     slug: { type: String, required: true, unique: true, index: true },
+    shareToken: { type: String, default: () => randomUUID() },
     excerpt: { type: String, default: "", maxlength: 320 },
     content: { type: String, required: true },
     topic: { type: String, enum: TOPICS, required: true, index: true },
@@ -66,6 +69,10 @@ const postSchema = new Schema(
 );
 
 postSchema.index({ status: 1, publishedAt: -1 });
+postSchema.index(
+  { shareToken: 1 },
+  { unique: true, partialFilterExpression: { shareToken: { $type: "string" } } },
+);
 postSchema.index({ status: 1, viewCount: -1 });
 postSchema.index({ status: 1, likeCount: -1 });
 postSchema.index({ status: 1, ratingAvg: -1, reviewCount: -1 });

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, Copy, Share2, X } from "lucide-react";
 
-export function ShareButton({ slug }: { slug: string }) {
+export function ShareButton({ token }: { token: string }) {
   const [open, setOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -28,7 +28,7 @@ export function ShareButton({ slug }: { slug: string }) {
   }
 
   function openShare() {
-    const url = `${window.location.origin}/blog/${slug}`;
+    const url = `${window.location.origin}/read/${token}`;
     setShareUrl(url);
     setOpen(true);
     setCopied(false);

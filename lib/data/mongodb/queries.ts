@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { randomUUID } from "node:crypto";
 import { connectDB } from "./db";
 import { Post, type PostDocument } from "./models/Post";
 import { Review } from "./models/Review";
@@ -18,12 +19,13 @@ const SORTS: Record<SortKey, Record<string, 1 | -1>> = {
 
 /* ---------- serializers: plain JSON-safe objects for RSC -> client props ---------- */
 
-export function serializePost(p: PostDocument) {
+export function serializePost(p: PostDocument, includeShareToken = false) {
   return {
     id: String(p._id),
     title: p.title,
     authorName: p.authorName || site.name,
     slug: p.slug,
+    ...(includeShareToken && p.shareToken ? { shareToken: p.shareToken } : {}),
     excerpt: p.excerpt,
     content: p.content,
     topic: p.topic as Topic,
@@ -136,7 +138,22 @@ export async function getPostBySlug(slug: string, includeDrafts = false) {
   const filter: Record<string, unknown> = { slug };
   if (!includeDrafts) filter.status = "published";
   const doc = await Post.findOne(filter).lean<PostDocument>();
-  return doc ? serializePost(doc) : null;
+  if (!doc) return null;
+  if (doc.shareToken) return serializePost(doc, true);
+  const updated = await Post.findOneAndUpdate(
+    { _id: doc._id, $or: [{ shareToken: { $exists: false } }, { shareToken: null }] },
+    { $set: { shareToken: randomUUID() } },
+    { new: true },
+  ).lean<PostDocument>();
+  if (updated) return serializePost(updated, true);
+  const current = await Post.findById(doc._id).lean<PostDocument>();
+  return current ? serializePost(current, true) : null;
+}
+
+export async function getPostByShareToken(token: string) {
+  await connectDB();
+  const doc = await Post.findOne({ shareToken: token, status: "published" }).lean<PostDocument>();
+  return doc ? serializePost(doc, true) : null;
 }
 
 export async function getPostById(id: string) {
@@ -261,7 +278,7 @@ export async function getAdminDashboard() {
   return {
     totals: totals ?? { posts: 0, published: 0, views: 0, likes: 0, comments: 0, reviews: 0 },
     daily,
-    posts: posts.map(serializePost),
+    posts: posts.map((post) => serializePost(post)),
   };
 }
 

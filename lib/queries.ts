@@ -2,6 +2,7 @@ import { data } from "./data";
 
 export const listPosts = data.listPosts;
 export const getPostBySlug = data.getPostBySlug;
+export const getPostByShareToken = data.getPostByShareToken;
 export const getPostById = data.getPostById;
 export const getRelatedPosts = data.getRelatedPosts;
 export const getPostsByTopics = data.getPostsByTopics;
