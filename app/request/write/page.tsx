@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getAdminContext, getIdentity } from "@/lib/auth";
 import { getMyWritingRequest, isWritingBanned } from "@/lib/writing";
 import { PostEditor, type EditorInitial } from "@/components/admin/PostEditor";
@@ -6,7 +7,11 @@ import { Markdown } from "@/components/blog/Markdown";
 
 export const metadata = { title: "Write a post", robots: { index: false, follow: false } };
 
-export default async function ParticipantWritePage() {
+export default async function ParticipantWritePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ draftId?: string }>;
+}) {
   if (await getAdminContext()) redirect("/admin/posts/new");
   const identity = await getIdentity();
   if (!identity) redirect("/sign-in?redirect_url=%2Frequest%2Fwrite");
@@ -17,8 +22,13 @@ export default async function ParticipantWritePage() {
   ]);
   if (banned || !request || request.status !== "writing") redirect("/request");
 
-  const draft = request.draft;
+  const { draftId } = await searchParams;
+  const selectedDraft = draftId ? request.drafts.find((entry) => entry.id === draftId) : request.drafts[0];
+  if (draftId && !selectedDraft) redirect("/request");
+  if (!selectedDraft) redirect("/request");
+  const draft = selectedDraft?.post;
   const initial: EditorInitial = {
+    id: selectedDraft?.id,
     title: draft?.title ?? "",
     authorName: draft?.authorName ?? identity.name,
     excerpt: draft?.excerpt ?? "",
@@ -35,6 +45,7 @@ export default async function ParticipantWritePage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
+      <Link href="/request" className="text-sm text-slate-400 transition hover:text-ocean-200">Manage drafts</Link>
       <p className="text-xs uppercase tracking-widest text-ocean-300">Approved contributor</p>
       <h1 className="mt-2 text-3xl font-bold">Write your post</h1>
       <p className="mt-3 mb-8 max-w-2xl text-sm leading-6 text-slate-400">

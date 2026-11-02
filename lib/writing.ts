@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { connectDB } from "@/lib/data/mongodb/db";
 import { Post } from "@/lib/data/mongodb/models/Post";
 import { Review } from "@/lib/data/mongodb/models/Review";
 import {
   WritingBan,
   WritingRequest,
+  type WritingRequestAttrs,
   type WritingRequestDocument,
   type WritingRequestStatus,
 } from "@/lib/data/mongodb/models/WritingRequest";
@@ -11,7 +13,7 @@ import { createPost } from "@/lib/data/mongodb/posts";
 import { site } from "@/lib/site";
 import type { PostInput } from "@/lib/validators";
 
-const serialize = (request: WritingRequestDocument) => ({
+const serialize = (request: WritingRequestAttrs & { _id: import("mongoose").Types.ObjectId; updatedAt?: Date }) => ({
   id: String(request._id),
   userId: request.userId,
   name: request.name,
@@ -19,6 +21,17 @@ const serialize = (request: WritingRequestDocument) => ({
   status: request.status,
   active: request.active,
   draft: request.draft,
+  drafts: [
+    ...(request.drafts ?? []).map((entry) => ({
+      id: entry.id,
+      title: entry.post.title || "Untitled draft",
+      post: entry.post,
+      updatedAt: entry.updatedAt.toISOString(),
+    })),
+    ...(request.draft && request.status === "writing"
+      ? [{ id: "legacy", title: request.draft.title || "Untitled draft", post: request.draft, updatedAt: (request.updatedAt ?? request.requestedAt).toISOString() }]
+      : []),
+  ],
   postId: request.postId,
   participantComment: request.participantComment,
   requestedAt: request.requestedAt.toISOString(),
@@ -46,20 +59,6 @@ export async function requestWritingAccess(identity: { userId: string; name: str
   const existing = await WritingRequest.findOne({ userId: identity.userId, active: true }).lean();
   if (existing) throw new Error("You already have an active writing request.");
 
-  // Check if participant (non-admin) has reached draft limit
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const isAdmin = identity.email.trim().toLowerCase() === adminEmail;
-  
-  if (!isAdmin) {
-    const activeCount = await WritingRequest.countDocuments({
-      userId: identity.userId,
-      active: true,
-    });
-    if (activeCount >= 3) {
-      throw new Error("You can only have 3 drafts at a time. Please submit or delete an existing draft.");
-    }
-  }
-
   const request = await WritingRequest.create({
     userId: identity.userId,
     name: identity.name.slice(0, 120),
@@ -68,27 +67,96 @@ export async function requestWritingAccess(identity: { userId: string; name: str
   return String(request._id);
 }
 
-export async function saveWritingDraft(userId: string, draft: PostInput, submit: boolean, participantComment?: string) {
+export async function saveWritingDraft(
+  userId: string,
+  draft: PostInput,
+  submit: boolean,
+  participantComment?: string,
+  selectedDraftId?: string,
+) {
   await connectDB();
   if (await WritingBan.exists({ userId })) throw new Error("Your writing access has been restricted.");
 
-  const update: Record<string, unknown> = {
-    draft: { ...draft, status: "draft" },
-  };
+  if (!selectedDraftId) throw new Error("Create or select a draft before saving.");
+  const draftId = selectedDraftId;
+  const update: Record<string, unknown> = {};
+  const selectedPost = { ...draft, status: "draft" as const };
+  const filter: Record<string, unknown> = { userId, active: true, status: "writing" };
+  if (draftId === "legacy") {
+    filter.draft = { $ne: null };
+    update.draft = selectedPost;
+  } else {
+    filter["drafts.id"] = draftId;
+    update["drafts.$.post"] = selectedPost;
+    update["drafts.$.updatedAt"] = new Date();
+  }
   if (participantComment !== undefined) {
     update.participantComment = participantComment.slice(0, 1000);
   }
   if (submit) {
+    update.draft = selectedPost;
     update.status = "submitted";
     update.submittedAt = new Date();
   }
   const request = await WritingRequest.findOneAndUpdate(
-    { userId, active: true, status: "writing" },
+    filter,
     { $set: update },
     { new: true },
   ).lean<WritingRequestDocument>();
-  if (!request) throw new Error("There is no approved writing request to update.");
-  return serialize(request);
+  if (!request) throw new Error("This draft no longer exists or cannot be edited.");
+  return { ...serialize(request), draftId };
+}
+
+export async function createWritingDraft(userId: string, name: string) {
+  await connectDB();
+  if (await WritingBan.exists({ userId })) throw new Error("Your writing access has been restricted.");
+  const id = randomUUID();
+  const entry = {
+    id,
+    post: { ...defaultWriterPost(name), status: "draft" as const },
+    updatedAt: new Date(),
+  };
+  const request = await WritingRequest.findOneAndUpdate(
+    {
+      userId,
+      active: true,
+      status: "writing",
+      $expr: {
+        $lt: [
+          {
+            $add: [
+              { $size: { $ifNull: ["$drafts", []] } },
+              { $cond: [{ $ne: ["$draft", null] }, 1, 0] },
+            ],
+          },
+          3,
+        ],
+      },
+    },
+    { $push: { drafts: entry } },
+    { new: true },
+  );
+  if (!request) {
+    const hasWritingAccess = await WritingRequest.exists({ userId, active: true, status: "writing" });
+    if (!hasWritingAccess) throw new Error("There is no approved writing request to update.");
+    throw new Error("You can have up to 3 drafts. Delete or submit a draft before creating another.");
+  }
+  return { id };
+}
+
+export async function deleteWritingDraft(userId: string, draftId: string) {
+  await connectDB();
+  const filter: Record<string, unknown> = { userId, active: true, status: "writing" };
+  const update: Record<string, unknown> = {};
+  if (draftId === "legacy") {
+    filter.draft = { $ne: null };
+    update.$set = { draft: null };
+  } else {
+    filter["drafts.id"] = draftId;
+    update.$pull = { drafts: { id: draftId } };
+  }
+  const result = await WritingRequest.updateOne(filter, update);
+  return result.modifiedCount > 0;
 }
 
 export async function getAdminWritingQueues() {

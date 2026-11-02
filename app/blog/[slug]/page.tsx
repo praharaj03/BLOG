@@ -15,6 +15,7 @@ import { ArticleZoom } from "@/components/blog/ArticleZoom";
 import { ShareButton } from "@/components/blog/ShareButton";
 import { PostCover } from "@/components/blog/PostCover";
 import { PostCard } from "@/components/blog/PostCard";
+import { ReadingProgress } from "@/components/layout/ReadingProgress";
 
 type Params = Promise<{ slug: string }>;
 
@@ -88,6 +89,7 @@ export default async function PostPage({ params }: { params: Params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <ViewTracker postId={post.id} />
+      <ReadingProgress />
 
       <Link href="/" className="inline-flex items-center gap-2 text-sm text-slate-500 transition hover:text-ocean-300">
         <ArrowLeft size={15} /> All posts
@@ -194,7 +196,7 @@ export default async function PostPage({ params }: { params: Params }) {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ocean-300">More to explore</p>
               <h2 id="continue-reading-heading" className="mt-2 text-2xl font-semibold">Continue reading</h2>
             </div>
-            <Link href="/#topics" className="text-sm text-slate-400 transition hover:text-ocean-200">Browse all posts</Link>
+            <Link href="/" className="text-sm text-slate-400 transition hover:text-ocean-200">Browse all posts</Link>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {relatedPosts.map((related, index) => <PostCard key={related.id} post={related} index={index} />)}

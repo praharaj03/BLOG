@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminContext, getIdentity } from "@/lib/auth";
-import { postInput } from "@/lib/validators";
+import { postInput, writingDraftInput } from "@/lib/validators";
 import {
   getMyWritingRequest,
   isWritingBanned,
+  createWritingDraft,
+  deleteWritingDraft,
   requestWritingAccess,
   saveWritingDraft,
   withdrawWritingRequest,
@@ -22,12 +24,54 @@ export async function GET() {
   return NextResponse.json({ request, banned, email: identity.email });
 }
 
-export async function POST() {
+export async function POST(req: Request) {
   if (await getAdminContext()) {
     return NextResponse.json({ error: "Admins do not need writing access approval." }, { status: 403 });
   }
   const identity = await getIdentity();
   if (!identity) return NextResponse.json({ error: "Sign in to request writing access." }, { status: 401 });
+  const bodyText = await req.text();
+  if (bodyText) {
+    let body: unknown;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      return NextResponse.json({ error: "Invalid draft save request." }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || !("action" in body)) {
+      return NextResponse.json({ error: "Invalid draft save request." }, { status: 400 });
+    }
+    if (body.action === "create-draft") {
+      try {
+        const draft = await createWritingDraft(identity.userId, identity.name);
+        return NextResponse.json(draft, { status: 201 });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to create your draft.";
+        return NextResponse.json({ error: message }, { status: 403 });
+      }
+    }
+    if (body.action !== "save" || !("post" in body)) {
+      return NextResponse.json({ error: "Invalid draft save request." }, { status: 400 });
+    }
+    const parsed = writingDraftInput.safeParse(body.post);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    }
+    parsed.data.authorName = identity.name;
+    try {
+      const request = await saveWritingDraft(
+        identity.userId,
+        parsed.data,
+        false,
+        undefined,
+        "draftId" in body && typeof body.draftId === "string" ? body.draftId : undefined,
+      );
+      return NextResponse.json({ request, draftId: request.draftId });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save your draft.";
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+  }
   try {
     const id = await requestWritingAccess(identity);
     return NextResponse.json({ id }, { status: 201 });
@@ -45,21 +89,40 @@ export async function PATCH(req: Request) {
   if (!identity) return NextResponse.json({ error: "Sign in to update your submission." }, { status: 401 });
 
   const body = await req.json().catch(() => null);
-  if (!body || typeof body !== "object" || !("action" in body) || !("post" in body)) {
+  if (!body || typeof body !== "object" || !("action" in body)) {
     return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
   }
   const action = body.action;
+  if (action === "delete-draft" && typeof body.draftId === "string") {
+    try {
+      const removed = await deleteWritingDraft(identity.userId, body.draftId);
+      return removed
+        ? NextResponse.json({ ok: true })
+        : NextResponse.json({ error: "Draft not found." }, { status: 404 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to delete your draft.";
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+  }
+  if (!("post" in body)) return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
   if (action !== "save" && action !== "submit") {
     return NextResponse.json({ error: "Invalid submission action." }, { status: 400 });
   }
-  const parsed = postInput.safeParse(body.post);
+  const parsed = action === "submit" ? postInput.safeParse(body.post) : writingDraftInput.safeParse(body.post);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+  parsed.data.authorName = identity.name;
   const participantComment = typeof body.participantComment === "string" ? body.participantComment : undefined;
   try {
-    const request = await saveWritingDraft(identity.userId, parsed.data, action === "submit", participantComment);
-    return NextResponse.json({ request });
+    const request = await saveWritingDraft(
+      identity.userId,
+      parsed.data,
+      action === "submit",
+      participantComment,
+      "draftId" in body && typeof body.draftId === "string" ? body.draftId : undefined,
+    );
+    return NextResponse.json({ request, draftId: request.draftId });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save your submission.";
     return NextResponse.json({ error: message }, { status: 403 });

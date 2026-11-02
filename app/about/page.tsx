@@ -21,7 +21,7 @@ export default function AboutPage() {
       <div className="mt-9 flex flex-wrap gap-3">
         <a href={`mailto:${site.email}`} className="btn"><Mail size={16} /> Get in touch</a>
         <a href={site.portfolio} target="_blank" rel="noopener noreferrer" className="btn-ghost">Visit portfolio <ArrowUpRight size={15} /></a>
-        <Link href="/#topics" className="btn-ghost">Explore the blog</Link>
+        <Link href="/" className="btn-ghost">Explore the blog</Link>
       </div>
     </article>
   );

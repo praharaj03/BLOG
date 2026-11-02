@@ -7,7 +7,6 @@ import { listPosts } from "@/lib/queries";
 import { isSortKey, isTopic } from "@/lib/constants";
 import { site } from "@/lib/site";
 import { FeaturedPost } from "@/components/blog/FeaturedPost";
-import { TopicHighlights } from "@/components/blog/TopicHighlights";
 import { PostGridSkeleton, LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 export const metadata = {
@@ -25,7 +24,7 @@ function pageHref(sp: { sort?: string; topic?: string; q?: string }, page: numbe
   if (sp.q) next.set("q", sp.q);
   if (page > 1) next.set("page", String(page));
   const qs = next.toString();
-  return `/${qs ? `?${qs}` : ""}#topics`;
+  return `/${qs ? `?${qs}` : ""}#posts`;
 }
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
@@ -35,10 +34,14 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const q = sp.q?.slice(0, 100).trim() || undefined;
   const page = Math.max(1, Number(sp.page) || 1);
 
-  const { items, total } = await listPosts({ sort, topic, q, page, limit: 6 });
+  const canFeature = !topic && !q && sort === "latest";
+  const featuredPage = canFeature && page === 1;
+  const limit = featuredPage ? 7 : 6;
+  const skip = page === 1 ? 0 : (canFeature ? 7 : 6) + (page - 2) * 6;
+  const { items, total } = await listPosts({ sort, topic, q, page, limit, skip });
   // Keep a single result in the post grid so it is always visible as a post card.
   // The featured layout is used when there are other posts to browse below it.
-  const featured = !topic && !q && page === 1 && sort === "latest" && items.length > 1 ? items[0] : undefined;
+  const featured = featuredPage && items.length > 1 ? items[0] : undefined;
   const visibleItems = featured ? items.slice(1) : items;
 
   return (
@@ -60,12 +63,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
       <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
         {featured ? <FeaturedPost post={featured} /> : null}
-        {!topic && !q && page === 1 ? <TopicHighlights /> : null}
         <Suspense fallback={<div className="h-28" />}>
           <FilterBar />
         </Suspense>
 
-        <p className="mt-8 text-sm text-slate-500" aria-live="polite">
+        <p id="posts" className="mt-8 text-sm text-slate-500" aria-live="polite">
           {total === 0 ? "No posts match your filters." : `${total} ${total === 1 ? "post" : "posts"}`}
           {q ? <> for “{q}”</> : null}
           {topic ? <> in {topic}</> : null}
@@ -85,12 +87,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </div>
         ) : null}
 
-        {page > 1 || total - page * 6 >= 6 ? (
+        {page > 1 || total > skip + items.length ? (
           <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
             {page > 1 ? (
               <Link href={pageHref({ sort, topic, q }, page - 1)} className="btn-ghost">Previous</Link>
             ) : null}
-            {total - page * 6 >= 6 ? (
+            {total > skip + items.length ? (
               <Link href={pageHref({ sort, topic, q }, page + 1)} className="btn-primary">Show more</Link>
             ) : null}
           </nav>

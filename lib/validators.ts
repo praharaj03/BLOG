@@ -28,6 +28,23 @@ export const postInput = z.object({
   status: z.enum(["draft", "published"]).default("draft"),
 });
 
+export const writingDraftInput = z.object({
+  title: z.string().trim().max(160).default(""),
+  authorName: z.string().trim().min(1).max(120).default(site.name),
+  excerpt: z.string().trim().max(320).default(""),
+  content: z.string().max(200_000).default(""),
+  topic: z.enum(TOPICS).default("Engineering"),
+  tags: z.array(z.string().trim().toLowerCase().max(30)).max(10).default([]),
+  links: z.array(z.object({
+    label: z.string().trim().max(80),
+    url: z.string().trim().max(2048),
+  })).max(10).default([]),
+  coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
+  coverUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value), "Image link must use HTTP or HTTPS").nullable().optional(),
+  coverAlt: z.string().trim().max(200).optional().default(""),
+  status: z.literal("draft").default("draft"),
+});
+
 export const postPatch = postInput.partial();
 
 export const commentInput = z.object({
@@ -42,3 +59,4 @@ export const reviewInput = z.object({
 
 export type PostInput = z.infer<typeof postInput>;
 export type PostPatch = z.infer<typeof postPatch>;
+export type WritingDraftInput = z.infer<typeof writingDraftInput>;

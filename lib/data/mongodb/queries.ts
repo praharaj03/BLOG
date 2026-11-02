@@ -102,6 +102,7 @@ export async function listPosts(opts: {
   q?: string;
   page?: number;
   limit?: number;
+  skip?: number;
 }) {
   await connectDB();
   const sort = opts.sort ?? "latest";
@@ -116,7 +117,7 @@ export async function listPosts(opts: {
     Post.find(filter)
       .select("-content")
       .sort(SORTS[sort])
-      .skip((page - 1) * limit)
+      .skip(opts.skip ?? (page - 1) * limit)
       .limit(limit)
       .lean<PostDocument[]>(),
     Post.countDocuments(filter),

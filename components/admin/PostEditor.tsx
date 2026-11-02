@@ -87,6 +87,8 @@ export function PostEditor({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const changeVersion = useRef(0);
 
   useEffect(() => {
     setMounted(true);
@@ -128,6 +130,7 @@ export function PostEditor({
   }, [previewOpen]);
 
   const set = <K extends keyof EditorInitial>(key: K, value: EditorInitial[K]) => {
+    changeVersion.current += 1;
     setDirty(true);
     setForm((f) => ({ ...f, [key]: value }));
   };
@@ -141,14 +144,14 @@ export function PostEditor({
       if (workflow === "participant") {
         const content = contentRef.current?.innerHTML ?? form.content;
         const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
-        const links = form.links.filter((link) => link.label.trim() || link.url.trim());
+        const links = form.links.filter((link) => link.label.trim() && link.url.trim());
         const payload = {
           title: form.title,
           authorName: form.authorName,
           excerpt: form.excerpt,
           content,
           topic: form.topic,
-          tags,
+          tags: tags.slice(0, 10).map((tag) => tag.slice(0, 30)),
           links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
           status: "draft" as const,
           coverFileId: form.coverFileId,
@@ -159,7 +162,7 @@ export function PostEditor({
         navigator.sendBeacon(
           "/api/writing/request",
           new Blob(
-            [JSON.stringify({ action: "save", post: payload })],
+            [JSON.stringify({ action: "save", post: payload, draftId: form.id })],
             { type: "application/json" }
           )
         );
@@ -168,6 +171,56 @@ export function PostEditor({
     window.addEventListener("beforeunload", warnBeforeLeave);
     return () => window.removeEventListener("beforeunload", warnBeforeLeave);
   }, [dirty, workflow, form, tagText]);
+
+  useEffect(() => {
+    if (!dirty || saving || workflow !== "participant" || !form.id) return;
+    const version = changeVersion.current;
+    const timer = window.setTimeout(async () => {
+      setAutoSaving(true);
+      const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean).slice(0, 10).map((tag) => tag.slice(0, 30));
+      const links = form.links
+        .filter((link) => link.label.trim() && link.url.trim())
+        .map((link) => ({ label: link.label.trim(), url: link.url.trim() }));
+      try {
+        const response = await fetch("/api/writing/request", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save",
+            draftId: form.id,
+            participantComment: form.participantComment,
+            post: {
+              title: form.title,
+              authorName: form.authorName,
+              excerpt: form.excerpt,
+              content: contentRef.current?.innerHTML ?? form.content,
+              topic: form.topic,
+              tags,
+              links,
+              status: "draft",
+              coverFileId: form.coverFileId,
+              coverUrl: form.coverUrl,
+              coverAlt: form.coverAlt,
+            },
+          }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(typeof data?.error === "string" ? data.error : "Automatic draft save failed.");
+        }
+        if (changeVersion.current === version) {
+          setDirty(false);
+          setError(null);
+          setSuccess("Draft autosaved.");
+        }
+      } catch (saveError) {
+        setError(saveError instanceof Error ? saveError.message : "Automatic draft save failed. Save your draft manually.");
+      } finally {
+        setAutoSaving(false);
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [dirty, saving, workflow, form, tagText]);
 
   function syncEditorContent() {
     if (contentRef.current) set("content", contentRef.current.innerHTML);
@@ -353,7 +406,7 @@ export function PostEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           workflow === "participant"
-            ? { action: participantAction, post: payload, participantComment: form.participantComment }
+            ? { action: participantAction, post: payload, participantComment: form.participantComment, draftId: form.id }
             : workflow === "review"
               ? reviewAction
               : payload,
@@ -372,7 +425,7 @@ export function PostEditor({
       return;
     }
     setDirty(false);
-    setForm((current) => ({ ...current, id: current.id ?? data?.id, status }));
+    setForm((current) => ({ ...current, id: current.id ?? data?.draftId ?? data?.id, status }));
     router.refresh();
     setSuccess(
       workflow === "participant"
@@ -636,7 +689,7 @@ export function PostEditor({
               <span className="text-xs uppercase tracking-wider text-slate-500">Tags</span>
               <input
                 value={tagText}
-                onChange={(e) => { setDirty(true); setTagText(e.target.value); }}
+                onChange={(e) => { changeVersion.current += 1; setDirty(true); setTagText(e.target.value); }}
                 placeholder="nextjs, mongodb, performance"
                 className="input mt-2"
               />
@@ -747,7 +800,9 @@ export function PostEditor({
                   ? "Status: Waiting for review"
                   : `Status: ${isPublished ? "Published" : "Draft"}`}
             </p>
-            <p aria-live="polite" className={`text-xs ${dirty ? "text-amber-300" : "text-slate-600"}`}>{dirty ? "Unsaved changes" : "All changes saved"}</p>
+            <p aria-live="polite" className={`text-xs ${dirty ? "text-amber-300" : "text-slate-600"}`}>
+              {autoSaving ? "Saving draft…" : dirty ? "Unsaved changes" : "All changes saved"}
+            </p>
             <button type="button" className="btn-ghost w-full" onClick={() => setPreviewOpen(true)}>
               Preview
             </button>

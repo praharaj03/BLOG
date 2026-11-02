@@ -59,7 +59,7 @@ export function Footer() {
           <p className="text-xs font-semibold uppercase tracking-widest text-ocean-300">Explore</p>
           <ul className="mt-4 space-y-3 text-sm text-slate-400">
             <li><a href="/" className="transition hover:text-ocean-300">All posts</a></li>
-            <li><a href="/#topics" className="transition hover:text-ocean-300">Browse by topic</a></li>
+            <li><a href="/topics" className="transition hover:text-ocean-300">Browse by topic</a></li>
             <li><a href="/about" className="transition hover:text-ocean-300">About</a></li>
             <li><a href="/privacy" className="transition hover:text-ocean-300">Privacy</a></li>
             <li><a href="/guidelines" className="transition hover:text-ocean-300">Comment guidelines</a></li>

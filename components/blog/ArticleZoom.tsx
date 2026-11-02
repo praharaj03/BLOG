@@ -41,7 +41,7 @@ export function ArticleZoom({ children }: { children: ReactNode }) {
           className="article-zoom-button ml-1"
         ><RotateCcw size={14} /></button>
       </div>
-      <div className="article-zoom-content">{children}</div>
+      <div className="article-zoom-content" data-reading-content>{children}</div>
     </section>
   );
 }

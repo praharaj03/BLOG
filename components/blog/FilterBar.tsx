@@ -26,7 +26,7 @@ export function FilterBar() {
       else next.delete(k);
     }
     next.delete("page");
-    startTransition(() => router.push(`${pathname}?${next.toString()}#topics`, { scroll: false }));
+    startTransition(() => router.push(`${pathname}?${next.toString()}#posts`, { scroll: false }));
   }
 
   // Debounced search: only fires after the user pauses typing.
@@ -43,7 +43,7 @@ export function FilterBar() {
   }, [q]);
 
   return (
-    <div id="topics" className="scroll-mt-24 space-y-5">
+    <div id="filters" className="scroll-mt-24 space-y-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="relative w-full md:max-w-sm">
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />

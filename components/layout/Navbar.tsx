@@ -10,7 +10,7 @@ export async function Navbar() {
 
   const links = [
     { href: "/", label: "Home" },
-    { href: "/#topics", label: "Topics" },
+    { href: "/topics", label: "Topics" },
     { href: "/about", label: "About" },
     ...(admin ? [
       { href: "/admin", label: "Dashboard" },
