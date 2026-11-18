@@ -7,14 +7,14 @@ import { Comment } from "./models/Comment";
 import { View } from "./models/View";
 import { Like } from "./models/Like";
 import type { SortKey, Topic } from "../../constants";
-import { dayKey } from "../../utils";
+import { boundedInteger, dayKey } from "../../utils";
 import { site } from "../../site";
 
 const SORTS: Record<SortKey, Record<string, 1 | -1>> = {
-  latest: { publishedAt: -1 },
-  popular: { viewCount: -1, publishedAt: -1 },
-  liked: { likeCount: -1, publishedAt: -1 },
-  rated: { ratingAvg: -1, reviewCount: -1, publishedAt: -1 },
+  latest: { publishedAt: -1, _id: -1 },
+  popular: { viewCount: -1, publishedAt: -1, _id: -1 },
+  liked: { likeCount: -1, publishedAt: -1, _id: -1 },
+  rated: { ratingAvg: -1, reviewCount: -1, publishedAt: -1, _id: -1 },
 };
 
 /* ---------- serializers: plain JSON-safe objects for RSC -> client props ---------- */
@@ -29,8 +29,8 @@ export function serializePost(p: PostDocument, includeShareToken = false) {
     excerpt: p.excerpt,
     content: p.content,
     topic: p.topic as Topic,
-    tags: p.tags,
-    links: p.links ?? [],
+    tags: [...(p.tags ?? [])],
+    links: (p.links ?? []).map(({ label, url }) => ({ label, url })),
     coverFileId: p.coverImage?.fileId ?? null,
     coverUrl: p.coverImage?.url ?? null,
     coverAlt: p.coverImage?.alt ?? "",
@@ -108,8 +108,9 @@ export async function listPosts(opts: {
 }) {
   await connectDB();
   const sort = opts.sort ?? "latest";
-  const limit = Math.min(Math.max(opts.limit ?? 9, 1), 24);
-  const page = Math.max(opts.page ?? 1, 1);
+  const limit = boundedInteger(opts.limit, 9, 1, 24);
+  const page = boundedInteger(opts.page, 1, 1, 1_000_000);
+  const skip = boundedInteger(opts.skip, (page - 1) * limit, 0, 24_000_000);
 
   const filter: Record<string, unknown> = { status: "published" };
   if (opts.topic) filter.topic = opts.topic;
@@ -119,7 +120,7 @@ export async function listPosts(opts: {
     Post.find(filter)
       .select("-content")
       .sort(SORTS[sort])
-      .skip(opts.skip ?? (page - 1) * limit)
+      .skip(skip)
       .limit(limit)
       .lean<PostDocument[]>(),
     Post.countDocuments(filter),
@@ -204,16 +205,26 @@ export async function getPostsByTopics(): Promise<Record<string, PublicPost[]>> 
   }
   
   // Return plain JSON-serializable object (all ObjectIds and Dates already converted by serializePost)
-  return JSON.parse(JSON.stringify(postsByTopic));
+  return postsByTopic;
 }
 
-export async function getPostReviews(postId: string, limit = 50) {
+export async function getPostReviews(postId: string, limit = 50, userId?: string) {
   await connectDB();
   const docs = await Review.find({ postId })
-    .sort({ createdAt: -1 })
-    .limit(limit)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(boundedInteger(limit, 50, 1, 100))
     .lean<ReviewLean[]>();
+  if (userId && !docs.some((review) => review.userId === userId)) {
+    const mine = await Review.findOne({ postId, userId }).lean<ReviewLean>();
+    if (mine) docs.push(mine);
+  }
   return docs.map(serializeReview);
+}
+
+export async function getReviewSummary(postId: string) {
+  await connectDB();
+  const post = await Post.findById(postId).select("ratingAvg reviewCount").lean<{ ratingAvg: number; reviewCount: number }>();
+  return { avg: post?.ratingAvg ?? 0, count: post?.reviewCount ?? 0 };
 }
 
 export async function getPostComments(postId: string) {

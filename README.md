@@ -54,7 +54,7 @@ Never commit `.env.local`, service account credentials, or production secrets. T
 ### Readers
 
 - Browse recent posts from the homepage, search by title, excerpt, or tags, filter by topic, and sort by latest, most viewed, most liked, or top rated.
-- The homepage fetches five posts per batch. **Show more** moves to the next batch and replaces the current batch; it appears only when at least five posts remain. **Previous five** returns to the prior batch. A featured article is the newest post on the first unfiltered/latest view when there is more than one result, and it counts as one of that batch's five posts.
+- The first unfiltered/latest homepage shows one featured article when multiple posts exist, followed by up to six latest posts. **Show more** appends the next six posts and disappears at the end. Topic accordions expand one at a time and reveal six posts at a time using the existing card design.
 - Open `/blog/<slug>` to read an article. Article pages include the cover, metadata, share control, adjustable reading zoom, and related posts. Author links added in the editor are displayed at the end of the article (up to ten).
 - Sharing copies a dedicated URL for the post. Anyone with the URL can read a published post. Like, comment, and review actions require a signed-in reader.
 - Visit `/about`, `/privacy`, and `/guidelines` for site information and policies.
@@ -127,6 +127,9 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 | `app/guidelines/page.tsx` | Community/comment guidelines. |
 | `app/sign-in/[[...sign-in]]/page.tsx` | Clerk sign-in route. |
 | `app/sign-up/[[...sign-up]]/page.tsx` | Clerk sign-up route. |
+| `components/auth/` | Custom sign-in, sign-up, email verification, password reset, Google callback, account menu, and profile UI backed by Clerk. |
+| `app/account/page.tsx` | Signed-in profile settings. |
+| `app/sso-callback/page.tsx` | Google authentication callback with custom loading/error states. |
 | `app/loading.tsx` | Route loading UI. |
 | `app/not-found.tsx` | Not-found page. |
 | `app/icon.svg` | Site SVG favicon. |
@@ -225,8 +228,16 @@ Changing `DATA_PROVIDER` alone does not install an adapter or migrate records. M
 ```bash
 npm run dev        # Start local development
 npm run typecheck  # Check TypeScript types
+npm test           # Regression checks with isolated persistence substitutes
+npm run test:e2e   # Browser flows with mocked writes; no production content is changed
 npm run build      # Create a production build
 npm run start      # Run the production build locally
 ```
 
 Set all required environment variables in the production host before deployment. Ensure `NEXT_PUBLIC_SITE_URL` points to the live HTTPS domain and that the Clerk production instance, MongoDB network access, admin email, and optional Google Drive permissions are configured. After changing a provider, run type checking and verify the user workflows listed in [Database and provider changes](#database-and-provider-changes).
+
+Browser tests start a temporary local preview on `http://localhost:3100` and remove their fixture route afterward. Install Chromium with `npx playwright install chromium` once before the first run. The write flows use mocked HTTP responses and regression tests use isolated persistence substitutes; real Google sign-in, email delivery, and publication against production services require an authenticated manual check.
+
+Participant drafts are saved after a short idle period and when the page is hidden or closed. Large or failed saves retain a local recovery copy because browsers limit unload requests. Revision checks reject stale saves, and existing legacy drafts count toward the three-draft limit. Administrators use the existing post editor without that participant limit.
+
+Uploaded covers retain their existing Drive file IDs. Newly uploaded files also record their owner in MongoDB. Public reads serve published covers; private cover previews require the owner or administrator.

@@ -1,0 +1,32 @@
+import { notFound } from "next/navigation";
+import { PostEditor } from "@/components/admin/PostEditor";
+import { TopicsSection } from "@/components/blog/TopicsSection";
+import { PostFeed } from "@/components/blog/PostFeed";
+import { CommentSection } from "@/components/blog/CommentSection";
+import { ReviewSection } from "@/components/blog/ReviewSection";
+import Loading from "@/app/loading";
+import { FilterBar } from "@/components/blog/FilterBar";
+import type { PublicPost } from "@/lib/queries";
+
+export default async function Preview({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  if (process.env.BLOG_E2E !== "1") notFound();
+  const { kind } = await searchParams;
+  const posts: PublicPost[] = Array.from({ length: 20 }, (_, index) => ({
+    id: String(index), title: `Article ${index + 1}`, authorName: "Test writer", slug: `test-${index + 1}`,
+    excerpt: "An article for regression testing.", content: "A useful article with enough content.", topic: "Engineering",
+    tags: [], links: [], coverFileId: null, coverUrl: null, coverAlt: "", status: "published",
+    publishedAt: "2026-11-18T10:00:00Z", createdAt: "2026-11-18T10:00:00Z", updatedAt: "2026-11-18T10:00:00Z",
+    readingTime: 1, viewCount: 0, likeCount: 0, commentCount: 0, reviewCount: 0, ratingAvg: 0,
+  }));
+  return <div className="mx-auto max-w-6xl px-4 py-10" data-testid="fixture">
+    {kind === "topics" ? <TopicsSection topicPosts={{ Engineering: posts.slice(0, 7), Science: posts.slice(7, 14) }} /> :
+    kind === "feed" ? <PostFeed initialItems={posts.slice(0, 6)} initialOffset={6} total={20} filters={{ sort: "latest" }} /> :
+    kind === "loading" ? <Loading /> :
+    kind === "filters" ? <FilterBar /> :
+    kind === "comments" ? <CommentSection postId="post" initialComments={[{ id: "comment", parentId: null, userId: "other", authorName: "Other reader", authorImage: "", body: "A thoughtful comment", isDeleted: false, createdAt: "2026-11-18T10:00:00Z" }]} userId="reader" isAdmin={false} /> :
+    kind === "reviews" ? <ReviewSection postId="post" initialReviews={[{ id: "review", userId: "reader", authorName: "Reader", authorImage: "", rating: 2, body: "My existing review", createdAt: "2026-11-18T10:00:00Z" }]} avg={4.2} count={123} userId="reader" isAdmin={false} /> :
+    <PostEditor workflow={kind === "admin" ? "admin" : "participant"}
+      initialEditorContent={kind === "existing" ? <div className="md"><p>Previously saved content with formatting.</p></div> : undefined}
+      initial={{ id: "test-draft", revision: 0, title: "", authorName: "Profile name", excerpt: "", content: kind === "existing" ? "<p>Previously saved content with formatting.</p>" : "", topic: "Engineering", tags: [], status: "draft", coverFileId: null, coverUrl: null, coverAlt: "", links: [] }} />}
+  </div>;
+}

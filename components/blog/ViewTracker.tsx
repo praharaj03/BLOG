@@ -12,7 +12,10 @@ export function ViewTracker({ postId }: { postId: string }) {
     } catch {
       // Storage blocked (private mode etc.): still count, the server is the source of truth.
     }
-    fetch(`/api/posts/${postId}/view`, { method: "POST", keepalive: true }).catch(() => {});
+    const retryLater = () => { try { sessionStorage.removeItem(key); } catch {} };
+    fetch(`/api/posts/${postId}/view`, { method: "POST", keepalive: true })
+      .then((response) => { if (!response.ok) retryLater(); })
+      .catch(retryLater);
   }, [postId]);
 
   return null;

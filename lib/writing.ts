@@ -12,6 +12,7 @@ import {
 import { createPost } from "@/lib/data/mongodb/posts";
 import { site } from "@/lib/site";
 import type { PostInput } from "@/lib/validators";
+import { remainingWritingDrafts } from "@/lib/writing-drafts";
 
 const serialize = (request: WritingRequestAttrs & { _id: import("mongoose").Types.ObjectId; updatedAt?: Date }) => ({
   id: String(request._id),
@@ -27,9 +28,10 @@ const serialize = (request: WritingRequestAttrs & { _id: import("mongoose").Type
       title: entry.post.title || "Untitled draft",
       post: entry.post,
       updatedAt: entry.updatedAt.toISOString(),
+      revision: entry.revision ?? 0,
     })),
     ...(request.draft && request.status === "writing"
-      ? [{ id: "legacy", title: request.draft.title || "Untitled draft", post: request.draft, updatedAt: (request.updatedAt ?? request.requestedAt).toISOString() }]
+      ? [{ id: "legacy", title: request.draft.title || "Untitled draft", post: request.draft, revision: request.legacyDraftRevision ?? 0, updatedAt: (request.updatedAt ?? request.requestedAt).toISOString() }]
       : []),
   ],
   postId: request.postId,
@@ -59,10 +61,19 @@ export async function requestWritingAccess(identity: { userId: string; name: str
   const existing = await WritingRequest.findOne({ userId: identity.userId, active: true }).lean();
   if (existing) throw new Error("You already have an active writing request.");
 
+  const previous = await WritingRequest.findOne({ userId: identity.userId, active: false })
+    .sort({ updatedAt: -1, _id: -1 }).lean<WritingRequestDocument>();
+  const carriedDrafts = previous ? previous.status === "published" ? remainingWritingDrafts(previous) : previous.drafts ?? [] : [];
+  const legacyDraft = previous && previous.status !== "published" && previous.draft &&
+    !carriedDrafts.some((entry) => entry.post.title === previous.draft?.title && entry.post.content === previous.draft?.content)
+    ? previous.draft : null;
+
   const request = await WritingRequest.create({
     userId: identity.userId,
     name: identity.name.slice(0, 120),
     email: identity.email.slice(0, 320),
+    drafts: carriedDrafts,
+    draft: legacyDraft,
   });
   return String(request._id);
 }
@@ -73,6 +84,7 @@ export async function saveWritingDraft(
   submit: boolean,
   participantComment?: string,
   selectedDraftId?: string,
+  expectedRevision?: number,
 ) {
   await connectDB();
   if (await WritingBan.exists({ userId })) throw new Error("Your writing access has been restricted.");
@@ -80,15 +92,21 @@ export async function saveWritingDraft(
   if (!selectedDraftId) throw new Error("Create or select a draft before saving.");
   const draftId = selectedDraftId;
   const update: Record<string, unknown> = {};
+  const increment: Record<string, number> = {};
   const selectedPost = { ...draft, status: "draft" as const };
   const filter: Record<string, unknown> = { userId, active: true, status: "writing" };
   if (draftId === "legacy") {
     filter.draft = { $ne: null };
     update.draft = selectedPost;
+    if (expectedRevision !== undefined) filter.$or = [{ legacyDraftRevision: expectedRevision }, ...(expectedRevision === 0 ? [{ legacyDraftRevision: { $exists: false } }] : [])];
+    increment.legacyDraftRevision = 1;
   } else {
-    filter["drafts.id"] = draftId;
+    filter.drafts = { $elemMatch: { id: draftId, ...(expectedRevision === undefined ? {} : {
+      $or: [{ revision: expectedRevision }, ...(expectedRevision === 0 ? [{ revision: { $exists: false } }] : [])],
+    }) } };
     update["drafts.$.post"] = selectedPost;
     update["drafts.$.updatedAt"] = new Date();
+    increment["drafts.$.revision"] = 1;
   }
   if (participantComment !== undefined) {
     update.participantComment = participantComment.slice(0, 1000);
@@ -97,14 +115,16 @@ export async function saveWritingDraft(
     update.draft = selectedPost;
     update.status = "submitted";
     update.submittedAt = new Date();
+    update.submittedDraftId = draftId;
   }
   const request = await WritingRequest.findOneAndUpdate(
     filter,
-    { $set: update },
+    { $set: update, $inc: increment },
     { new: true },
   ).lean<WritingRequestDocument>();
-  if (!request) throw new Error("This draft no longer exists or cannot be edited.");
-  return { ...serialize(request), draftId };
+  if (!request) throw new Error("This draft changed in another tab or can no longer be edited. Reload before saving again.");
+  const draftRevision = draftId === "legacy" ? request.legacyDraftRevision ?? 0 : request.drafts.find((entry) => entry.id === draftId)?.revision ?? 0;
+  return { ...serialize(request), draftId, draftRevision };
 }
 
 export async function createWritingDraft(userId: string, name: string) {
@@ -115,6 +135,7 @@ export async function createWritingDraft(userId: string, name: string) {
     id,
     post: { ...defaultWriterPost(name), status: "draft" as const },
     updatedAt: new Date(),
+    revision: 0,
   };
   const request = await WritingRequest.findOneAndUpdate(
     {
@@ -126,7 +147,7 @@ export async function createWritingDraft(userId: string, name: string) {
           {
             $add: [
               { $size: { $ifNull: ["$drafts", []] } },
-              { $cond: [{ $ne: ["$draft", null] }, 1, 0] },
+              { $cond: [{ $ne: [{ $ifNull: ["$draft", null] }, null] }, 1, 0] },
             ],
           },
           3,
@@ -321,7 +342,7 @@ export async function actOnWritingRequest(
       { upsert: true },
     );
     await WritingRequest.updateMany(
-      { userId: request.userId, active: true, status: { $in: ["requested", "writing"] } },
+      { userId: request.userId, active: true, status: { $in: ["requested", "writing", "submitted"] } },
       { $set: { active: false, status: "cancelled", resolvedAt: new Date() } },
     );
     return { status: "banned" };
@@ -330,6 +351,7 @@ export async function actOnWritingRequest(
   if (request.status !== "submitted" || !request.active || !request.draft) {
     throw new Error("This submission is no longer awaiting publication.");
   }
+  if (await WritingBan.exists({ userId: request.userId })) throw new Error("This participant is banned.");
   const existingPost = await Post.findOne({ writingRequestId: String(request._id) });
   if (existingPost && !existingPost.authorUserId) existingPost.authorUserId = request.userId;
   const published = existingPost

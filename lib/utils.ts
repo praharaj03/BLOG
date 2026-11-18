@@ -18,11 +18,22 @@ export function readingTime(content: string): number {
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(new Date(iso));
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** Validate numbers before using them as database pagination arguments. */
+export function boundedInteger(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== "string" && typeof value !== "number") return fallback;
+  if (typeof value === "string" && !value.trim()) return fallback;
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? Math.min(max, Math.max(min, number)) : fallback;
 }
 
 export function compact(n: number): string {

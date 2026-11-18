@@ -1,11 +1,9 @@
-import { SignIn } from "@clerk/nextjs";
+import { AuthForm } from "@/components/auth/AuthForm";
+import { authPageParams, type AuthSearchParams } from "@/lib/auth-page";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
-export default function SignInPage() {
-  return (
-    <div className="grid min-h-[70dvh] place-items-center px-4 py-16">
-      <SignIn />
-    </div>
-  );
+export default async function SignInPage({ searchParams }: { searchParams: AuthSearchParams }) {
+  const params = await authPageParams(searchParams);
+  return <AuthForm mode="sign-in" redirectTo={params.redirectTo} resume={params.resume === "1"} />;
 }

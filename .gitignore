@@ -6,5 +6,10 @@ out
 blog-511419-cf69e15e9ee1.json
 .vercel
 *.tsbuildinfo
+test-results/
+playwright-report/
+artifacts/
+*-service-account*.json
+*-credentials*.json
 next-env.d.ts
 .DS_Store

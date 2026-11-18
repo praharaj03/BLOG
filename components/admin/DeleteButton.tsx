@@ -13,14 +13,16 @@ export function DeleteButton({ id, redirectTo }: { id: string; redirectTo?: stri
       return;
     }
     setBusy(true);
-    const res = await fetch(`/api/posts/${id}`, { method: "DELETE" });
-    setBusy(false);
-    if (!res.ok) {
+    try {
+      const res = await fetch(`/api/posts/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      if (redirectTo) router.push(redirectTo);
+      router.refresh();
+    } catch {
       window.alert("Could not delete the post. Please try again.");
-      return;
+    } finally {
+      setBusy(false);
     }
-    if (redirectTo) router.push(redirectTo);
-    router.refresh();
   }
 
   return (

@@ -53,6 +53,10 @@ export async function POST(req: Request) {
     if (body.action !== "save" || !("post" in body)) {
       return NextResponse.json({ error: "Invalid draft save request." }, { status: 400 });
     }
+    const revision = "revision" in body ? body.revision : undefined;
+    if (revision !== undefined && (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)) {
+      return NextResponse.json({ error: "Invalid draft revision." }, { status: 400 });
+    }
     const parsed = writingDraftInput.safeParse(body.post);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -65,8 +69,9 @@ export async function POST(req: Request) {
         false,
         undefined,
         "draftId" in body && typeof body.draftId === "string" ? body.draftId : undefined,
+        revision as number | undefined,
       );
-      return NextResponse.json({ request, draftId: request.draftId });
+      return NextResponse.json({ request, draftId: request.draftId, draftRevision: request.draftRevision });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to save your draft.";
       return NextResponse.json({ error: message }, { status: 403 });
@@ -114,6 +119,10 @@ export async function PATCH(req: Request) {
   }
   parsed.data.authorName = identity.name;
   const participantComment = typeof body.participantComment === "string" ? body.participantComment : undefined;
+  const revision = body.revision;
+  if (revision !== undefined && (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)) {
+    return NextResponse.json({ error: "Invalid draft revision." }, { status: 400 });
+  }
   try {
     const request = await saveWritingDraft(
       identity.userId,
@@ -121,8 +130,9 @@ export async function PATCH(req: Request) {
       action === "submit",
       participantComment,
       "draftId" in body && typeof body.draftId === "string" ? body.draftId : undefined,
+      revision,
     );
-    return NextResponse.json({ request, draftId: request.draftId });
+    return NextResponse.json({ request, draftId: request.draftId, draftRevision: request.draftRevision });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to save your submission.";
     return NextResponse.json({ error: message }, { status: 403 });

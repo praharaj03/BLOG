@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { SORT_OPTIONS, TOPICS } from "@/lib/constants";
@@ -16,31 +16,48 @@ export function FilterBar() {
   const topic = params.get("topic") ?? "";
   const urlQ = params.get("q") ?? "";
   const [q, setQ] = useState(urlQ);
+  const [previousUrlQ, setPreviousUrlQ] = useState(urlQ);
   const [topicMenuOpen, setTopicMenuOpen] = useState(false);
-  const firstRun = useRef(true);
+  const topicPanel = useRef<HTMLDivElement>(null);
+  const topicTrigger = useRef<HTMLButtonElement>(null);
+  if (previousUrlQ !== urlQ) { setPreviousUrlQ(urlQ); setQ(urlQ); }
 
-  function push(patch: Record<string, string | null>) {
+  const push = useCallback((patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
+    if (!("q" in patch)) {
+      if (q.trim()) next.set("q", q.trim());
+      else next.delete("q");
+    }
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
     next.delete("page");
     startTransition(() => router.push(`${pathname}?${next.toString()}#posts`, { scroll: false }));
-  }
+  }, [params, pathname, q, router]);
 
   // Debounced search: only fires after the user pauses typing.
   useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
+    if (q.trim() === urlQ) return;
     const t = setTimeout(() => {
       if (q.trim() !== urlQ) push({ q: q.trim() || null });
     }, 350);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q, urlQ, push]);
+
+  useEffect(() => {
+    if (!topicMenuOpen) return;
+    topicPanel.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setTopicMenuOpen(false); topicTrigger.current?.focus(); }
+    };
+    const outside = (event: PointerEvent) => {
+      if (!topicPanel.current?.contains(event.target as Node) && !topicTrigger.current?.contains(event.target as Node)) setTopicMenuOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", outside);
+    return () => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", outside); };
+  }, [topicMenuOpen]);
 
   return (
     <div id="filters" className="scroll-mt-24 space-y-5">
@@ -53,6 +70,7 @@ export function FilterBar() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search posts, tags…"
             aria-label="Search posts"
+            maxLength={100}
             className="input pl-10 pr-10"
           />
           {isPending ? (
@@ -96,9 +114,11 @@ export function FilterBar() {
 
       <div className="relative flex flex-wrap items-center gap-3">
         <button
+          ref={topicTrigger}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={topicMenuOpen}
+          aria-controls="topic-filter-panel"
           onClick={() => setTopicMenuOpen((open) => !open)}
           className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-trench px-4 py-2 text-sm text-slate-200 transition hover:border-ocean-400/60 hover:text-ocean-200"
         >
@@ -112,6 +132,8 @@ export function FilterBar() {
           </button>
         ) : null}
         <div
+          id="topic-filter-panel"
+          ref={topicPanel}
           aria-hidden={!topicMenuOpen}
           inert={!topicMenuOpen}
           className={`topic-menu absolute left-0 top-full z-30 w-[min(22rem,calc(100vw-2rem))] ${topicMenuOpen ? "topic-menu--open" : ""}`}

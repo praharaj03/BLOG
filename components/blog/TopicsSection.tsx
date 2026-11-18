@@ -30,6 +30,7 @@ export function TopicsSection({ topicPosts }: TopicsSectionProps) {
               <button
                 type="button"
                 aria-expanded={isExpanded}
+                aria-controls={`topic-${TOPICS.indexOf(topic)}`}
                 onClick={() => {
                   setExpandedTopic(isExpanded ? null : topic);
                   setVisibleCount(6);
@@ -43,6 +44,7 @@ export function TopicsSection({ topicPosts }: TopicsSectionProps) {
                 </span>
               </button>
               <div
+                id={`topic-${TOPICS.indexOf(topic)}`}
                 className="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
                 style={{ gridTemplateRows: isExpanded ? "1fr" : "0fr", opacity: isExpanded ? 1 : 0 }}
                 aria-hidden={!isExpanded}

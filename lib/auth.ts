@@ -33,5 +33,5 @@ export async function getIdentity(): Promise<Identity | null> {
     [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "Reader";
   const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
   const email = primary?.verification?.status === "verified" ? primary.emailAddress : "";
-  return { userId: user.id, name, email, imageUrl: user.imageUrl ?? "" };
+  return { userId: user.id, name: name.slice(0, 120), email, imageUrl: user.imageUrl ?? "" };
 }

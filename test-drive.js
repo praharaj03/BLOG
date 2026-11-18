@@ -1,7 +1,8 @@
 // Test script to verify Google Drive configuration
 // Run with: node test-drive.js
 
-require('dotenv').config();
+require('@next/env').loadEnvConfig(process.cwd());
+const { Readable } = require('node:stream');
 const { google } = require('googleapis');
 
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
@@ -55,7 +56,7 @@ async function testDriveConfig() {
       },
       media: {
         mimeType: 'text/plain',
-        body: testContent,
+        body: Readable.from(testContent),
       },
       fields: 'id, name',
       supportsAllDrives: true,

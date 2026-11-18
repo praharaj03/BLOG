@@ -2,9 +2,9 @@ import { Loader2 } from "lucide-react";
 
 export function LoadingSpinner({ size = 24, text }: { size?: number; text?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3">
-      <Loader2 size={size} className="animate-spin text-ocean-400" />
-      {text && <p className="text-sm text-slate-400">{text}</p>}
+    <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-3">
+      <Loader2 size={size} className="animate-spin text-ocean-400" aria-hidden="true" />
+      {text ? <p className="text-sm text-slate-400">{text}</p> : <span className="sr-only">Loading…</span>}
     </div>
   );
 }

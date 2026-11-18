@@ -31,14 +31,12 @@ export async function PostArticle({
   identity: Identity | null;
 }) {
   const [reviews, comments, liked, relatedPosts] = await Promise.all([
-    getPostReviews(post.id),
+    getPostReviews(post.id, 50, identity?.userId),
     getPostComments(post.id),
     identity ? hasLiked(post.id, identity.userId) : Promise.resolve(false),
     getRelatedPosts(post.id, post.topic, post.tags, 3),
   ]);
-  const avg = reviews.length
-    ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length) * 10) / 10
-    : 0;
+  const avg = post.ratingAvg;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -59,7 +57,7 @@ export async function PostArticle({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <ViewTracker postId={post.id} />
+      {post.status === "published" ? <ViewTracker postId={post.id} /> : null}
       <ReadingProgress />
 
       <Link href="/" className="inline-flex items-center gap-2 text-sm text-slate-500 transition hover:text-ocean-300">
@@ -145,7 +143,7 @@ export async function PostArticle({
         postId={post.id}
         initialReviews={reviews}
         avg={avg}
-        count={reviews.length}
+        count={post.reviewCount}
         userId={identity?.userId ?? null}
         isAdmin={Boolean(admin)}
       />

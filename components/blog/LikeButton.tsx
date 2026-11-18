@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useClerk } from "@clerk/nextjs";
+import { useSignInRedirect } from "@/components/auth/useSignInRedirect";
 import { Heart } from "lucide-react";
 
 export function LikeButton({
@@ -15,7 +15,7 @@ export function LikeButton({
   initialCount: number;
   signedIn: boolean;
 }) {
-  const { openSignIn } = useClerk();
+  const openSignIn = useSignInRedirect();
   const [liked, setLiked] = useState(initialLiked);
   const [count, setCount] = useState(initialCount);
   const [pending, startTransition] = useTransition();

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import { useClerk } from "@clerk/nextjs";
+import { useSignInRedirect } from "@/components/auth/useSignInRedirect";
 import { CornerDownRight, MessageCircle, Trash2 } from "lucide-react";
 import type { PublicComment } from "@/lib/queries";
 import { formatDate } from "@/lib/utils";
@@ -15,7 +15,7 @@ type Props = {
 };
 
 export function CommentSection({ postId, initialComments, userId, isAdmin }: Props) {
-  const { openSignIn } = useClerk();
+  const openSignIn = useSignInRedirect();
   const [comments, setComments] = useState(initialComments);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -45,29 +45,30 @@ export function CommentSection({ postId, initialComments, userId, isAdmin }: Pro
     if (!body.trim()) return setError("Write something first");
     setSaving(true);
     setError(null);
-    const res = await fetch(`/api/posts/${postId}/comments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body, parentId }),
-    });
-    setSaving(false);
-    if (!res.ok) {
+    try {
+      const res = await fetch(`/api/posts/${postId}/comments`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body, parentId }),
+      });
       const data = await res.json().catch(() => null);
-      setError(typeof data?.error === "string" ? data.error : "Could not post comment");
-      return;
-    }
-    const data: { comment: PublicComment } = await res.json();
-    setComments((prev) => [...prev, data.comment]);
-    setDraft("");
-    setReplyTo(null);
+      if (!res.ok) {
+        setError(typeof data?.error === "string" ? data.error : "Could not post comment. Please try again.");
+        return;
+      }
+      setComments((prev) => [...prev, data.comment]);
+      setDraft(""); setReplyTo(null);
+    } catch {
+      setError("Could not post comment. Please try again.");
+    } finally { setSaving(false); }
   }
 
   async function remove(id: string) {
-    const res = await fetch(`/api/comments/${id}`, { method: "DELETE" });
-    if (!res.ok) return;
-    setComments((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, isDeleted: true, body: "" } : c)),
-    );
+    setError(null);
+    try {
+      const res = await fetch(`/api/comments/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not delete comment.");
+      setComments((prev) => prev.map((comment) => comment.id === id ? { ...comment, isDeleted: true, body: "" } : comment));
+    } catch { setError("Could not delete comment. Please try again."); }
   }
 
   function Avatar({ c }: { c: PublicComment }) {
@@ -80,7 +81,7 @@ export function CommentSection({ postId, initialComments, userId, isAdmin }: Pro
     );
   }
 
-  function CommentItem({ c, nested = false }: { c: PublicComment; nested?: boolean }) {
+  function renderComment({ c, nested = false }: { c: PublicComment; nested?: boolean }) {
     const canDelete = !c.isDeleted && (c.userId === userId || isAdmin);
     return (
       <div className={`flex gap-3 ${nested ? "ml-10 border-l border-ocean-400/10 pl-5" : ""}`}>
@@ -121,6 +122,7 @@ export function CommentSection({ postId, initialComments, userId, isAdmin }: Pro
                 className="input resize-y"
                 autoFocus
               />
+              {error ? <p role="alert" className="text-xs text-rose-400">{error}</p> : null}
               <div className="flex justify-end gap-2">
                 <button className="btn-ghost" onClick={() => setReplyTo(null)}>Cancel</button>
                 <button className="btn" disabled={saving} onClick={() => post(draft, c.id)}>
@@ -169,9 +171,9 @@ export function CommentSection({ postId, initialComments, userId, isAdmin }: Pro
       <div className="mt-8 space-y-7">
         {roots.map((c) => (
           <div key={c.id} className="space-y-5">
-            <CommentItem c={c} />
+            {renderComment({ c })}
             {(repliesByParent.get(c.id) ?? []).map((r) => (
-              <CommentItem key={r.id} c={r} nested />
+              <div key={r.id}>{renderComment({ c: r, nested: true })}</div>
             ))}
           </div>
         ))}

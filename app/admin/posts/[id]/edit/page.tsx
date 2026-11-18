@@ -30,6 +30,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
       <p className="mt-8 text-xs uppercase tracking-widest text-ocean-300">Edit</p>
       <h1 className="mt-2 mb-8 text-3xl font-bold">{post.title}</h1>
       <PostEditor
+        key={post.id}
         initialEditorContent={<Markdown>{post.content}</Markdown>}
         initial={{
           id: post.id,

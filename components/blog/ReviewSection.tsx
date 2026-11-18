@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useClerk } from "@clerk/nextjs";
+import { useSignInRedirect } from "@/components/auth/useSignInRedirect";
 import { Star, Trash2 } from "lucide-react";
 import type { PublicReview } from "@/lib/queries";
 import { formatDate } from "@/lib/utils";
@@ -29,6 +29,18 @@ function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (v: n
           onMouseEnter={() => onChange && setHover(n)}
           onMouseLeave={() => onChange && setHover(0)}
           onClick={() => onChange?.(n)}
+          role={onChange ? "radio" : undefined}
+          aria-checked={onChange ? n === value : undefined}
+          tabIndex={onChange ? (n === (value || 1) ? 0 : -1) : -1}
+          onKeyDown={(event) => {
+            if (!onChange) return;
+            const next = event.key === "ArrowRight" || event.key === "ArrowUp" ? Math.min(5, n + 1) :
+              event.key === "ArrowLeft" || event.key === "ArrowDown" ? Math.max(1, n - 1) :
+              event.key === "Home" ? 1 : event.key === "End" ? 5 : null;
+            if (next === null) return;
+            event.preventDefault(); onChange(next);
+            (event.currentTarget.parentElement?.children[next - 1] as HTMLButtonElement)?.focus();
+          }}
           aria-label={`${n} star${n > 1 ? "s" : ""}`}
           className={`transition duration-150 ${onChange ? "cursor-pointer hover:scale-110" : "cursor-default"}`}
         >
@@ -40,11 +52,12 @@ function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (v: n
 }
 
 export function ReviewSection({ postId, initialReviews, avg, count, userId, isAdmin }: Props) {
-  const { openSignIn } = useClerk();
+  const openSignIn = useSignInRedirect();
   const [reviews, setReviews] = useState(initialReviews);
   const [summary, setSummary] = useState({ avg, count });
-  const [rating, setRating] = useState(0);
-  const [body, setBody] = useState("");
+  const initialMine = initialReviews.find((review) => review.userId === userId);
+  const [rating, setRating] = useState(initialMine?.rating ?? 0);
+  const [body, setBody] = useState(initialMine?.body ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -56,34 +69,26 @@ export function ReviewSection({ postId, initialReviews, avg, count, userId, isAd
     if (!rating) return setError("Pick a star rating first");
     setSaving(true);
     setError(null);
-    const res = await fetch(`/api/posts/${postId}/reviews`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating, body }),
-    });
-    setSaving(false);
-    if (!res.ok) {
-      setError("Could not save your review. Please try again.");
-      return;
-    }
-    const data: { reviews: PublicReview[] } = await res.json();
-    setReviews(data.reviews);
-    recompute(data.reviews);
-    setBody("");
-  }
-
-  function recompute(list: PublicReview[]) {
-    const n = list.length;
-    const total = list.reduce((s, r) => s + r.rating, 0);
-    setSummary({ count: n, avg: n ? Math.round((total / n) * 10) / 10 : 0 });
+    try {
+      const res = await fetch(`/api/posts/${postId}/reviews`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rating, body }),
+      });
+      if (!res.ok) throw new Error("Could not save your review.");
+      const data: { reviews: PublicReview[]; summary: { avg: number; count: number } } = await res.json();
+      setReviews(data.reviews); setSummary(data.summary);
+    } catch { setError("Could not save your review. Please try again."); }
+    finally { setSaving(false); }
   }
 
   async function remove(id: string) {
-    const res = await fetch(`/api/reviews/${id}`, { method: "DELETE" });
-    if (!res.ok) return;
-    const next = reviews.filter((r) => r.id !== id);
-    setReviews(next);
-    recompute(next);
+    setError(null);
+    try {
+      const res = await fetch(`/api/reviews/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not delete review.");
+      const data: { summary: { avg: number; count: number } } = await res.json();
+      setReviews((current) => current.filter((review) => review.id !== id)); setSummary(data.summary);
+      if (reviews.find((review) => review.id === id)?.userId === userId) { setRating(0); setBody(""); }
+    } catch { setError("Could not delete review. Please try again."); }
   }
 
   return (

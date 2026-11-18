@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { AccountMenu } from "@/components/auth/AccountMenu";
 import { isAdminUser } from "@/lib/auth";
 import { site } from "@/lib/site";
 import { MobileMenu } from "./MobileMenu";
@@ -10,7 +10,7 @@ export async function Navbar() {
 
   const links = [
     { href: "/", label: "Home" },
-    { href: "/topics", label: "Topics" },
+    { href: "/#topics", label: "Topics" },
     { href: "/about", label: "About" },
     ...(admin ? [
       { href: "/admin", label: "Dashboard" },
@@ -37,14 +37,7 @@ export async function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <SignedOut>
-            <SignInButton mode="modal">
-              <button className="btn-ghost hidden sm:inline-flex">Sign in</button>
-            </SignInButton>
-          </SignedOut>
-          <SignedIn>
-            <UserButton />
-          </SignedIn>
+          <AccountMenu />
           <MobileMenu links={links} />
         </div>
       </div>

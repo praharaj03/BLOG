@@ -3,6 +3,9 @@ import { getAdminContext, getIdentity } from "@/lib/auth";
 import { uploadToDrive } from "@/lib/drive";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/constants";
 import { getMyWritingRequest, isWritingBanned } from "@/lib/writing";
+import { connectDB } from "@/lib/data/mongodb/db";
+import { MediaUpload } from "@/lib/data/mongodb/models/MediaUpload";
+import { matchesImageType } from "@/lib/image-validation";
 
 type DriveErrorDetails = {
   httpStatus?: number;
@@ -116,8 +119,8 @@ function getUploadError(error: unknown): { message: string; status: number; reas
 // Admin-only: uploads a cover image to Google Drive. Only the Drive file id is stored in Mongo.
 export async function POST(req: Request) {
   const admin = await getAdminContext();
+  const identity = await getIdentity();
   if (!admin) {
-    const identity = await getIdentity();
     if (!identity || (await isWritingBanned(identity.userId))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -140,10 +143,13 @@ export async function POST(req: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (!matchesImageType(buffer, file.type)) return NextResponse.json({ error: "The file does not match its image type." }, { status: 415 });
   const safeName = file.name.replace(/[^\w.-]/g, "_").slice(0, 120) || "cover";
   let fileId: string;
   try {
     fileId = await uploadToDrive(buffer, safeName, file.type);
+    await connectDB();
+    await MediaUpload.create({ fileId, userId: admin?.userId ?? identity!.userId });
   } catch (error) {
     const failure = getUploadError(error);
     console.error("Google Drive cover upload failed", {

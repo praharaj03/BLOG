@@ -20,5 +20,5 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
   await data.deleteReview(review.id, review.postId);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, summary: await data.getReviewSummary(review.postId) });
 }

@@ -28,9 +28,11 @@ import { Markdown } from "@/components/blog/Markdown";
 import { PostCover } from "@/components/blog/PostCover";
 import { readingTime } from "@/lib/utils";
 import { site } from "@/lib/site";
+import { sanitizeEditorHtml } from "@/lib/editor-html";
 
 export type EditorInitial = {
   id?: string;
+  revision?: number;
   title: string;
   authorName: string;
   excerpt: string;
@@ -71,6 +73,7 @@ export function PostEditor({
 }) {
   const router = useRouter();
   const contentRef = useRef<HTMLDivElement>(null);
+  const initialContentRef = useRef<HTMLDivElement>(null);
   const selectionRef = useRef<Range | null>(null);
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
@@ -89,9 +92,60 @@ export function PostEditor({
   const [dirty, setDirty] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
   const changeVersion = useRef(0);
+  const draftRevision = useRef(initial?.revision ?? 0);
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const manualSavePending = useRef(false);
+  const recoveryChecked = useRef(false);
+
+  function enqueueSave<T>(action: () => Promise<T>): Promise<T> {
+    const next = saveQueue.current.catch(() => undefined).then(action);
+    saveQueue.current = next;
+    return next;
+  }
+
+  function draftPayload() {
+    return {
+      ...form,
+      content: contentRef.current?.innerHTML ?? form.content,
+      tags: tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+      status: "draft" as const,
+    };
+  }
+
+  function backupDraft() {
+    if (workflow !== "participant" || !form.id) return;
+    try { localStorage.setItem(`writing-draft:${form.id}`, JSON.stringify({ form: draftPayload(), tagText, revision: draftRevision.current })); }
+    catch { /* Database saving still works when local storage is unavailable. */ }
+  }
 
   useEffect(() => {
     setMounted(true);
+    const source = initialContentRef.current?.firstElementChild;
+    if (contentRef.current && source) {
+      contentRef.current.innerHTML = sanitizeEditorHtml(source.classList.contains("md") ? source.innerHTML : source.outerHTML);
+    } else if (contentRef.current && initial?.content) {
+      contentRef.current.innerHTML = sanitizeEditorHtml(initial.content);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (recoveryChecked.current || workflow !== "participant" || !initial?.id) return;
+    recoveryChecked.current = true;
+    try {
+      const raw = localStorage.getItem(`writing-draft:${initial.id}`);
+      if (!raw) return;
+      const backup = JSON.parse(raw);
+      if (backup.form?.id !== initial.id || typeof backup.form?.content !== "string" || typeof backup.tagText !== "string") return;
+      if (backup.revision !== (initial.revision ?? 0) && !window.confirm("An unsaved local copy of this draft exists, and the server copy has changed. Restore the local copy for review?")) return;
+      const recovered = { ...initial, ...backup.form, id: initial.id, authorName: initial.authorName, revision: initial.revision };
+      recovered.content = sanitizeEditorHtml(recovered.content);
+      setForm(recovered); setTagText(backup.tagText);
+      if (contentRef.current) contentRef.current.innerHTML = recovered.content;
+      changeVersion.current += 1; setDirty(true);
+      setSuccess("Recovered your unsaved draft from this browser.");
+    } catch { /* Ignore unavailable storage or invalid local copies. */ }
+    // Recover once per editor mount, before saving or accepting user edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -137,89 +191,61 @@ export function PostEditor({
 
   useEffect(() => {
     if (!dirty) return;
-    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-      // Auto-save for participants before leaving
-      if (workflow === "participant") {
-        const content = contentRef.current?.innerHTML ?? form.content;
-        const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
-        const links = form.links.filter((link) => link.label.trim() && link.url.trim());
-        const payload = {
-          title: form.title,
-          authorName: form.authorName,
-          excerpt: form.excerpt,
-          content,
-          topic: form.topic,
-          tags: tags.slice(0, 10).map((tag) => tag.slice(0, 30)),
-          links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
-          status: "draft" as const,
-          coverFileId: form.coverFileId,
-          coverUrl: form.coverUrl,
-          coverAlt: form.coverAlt,
-        };
-        // Use sendBeacon for reliable delivery during page unload
-        navigator.sendBeacon(
-          "/api/writing/request",
-          new Blob(
-            [JSON.stringify({ action: "save", post: payload, draftId: form.id })],
-            { type: "application/json" }
-          )
-        );
+    backupDraft();
+    const saveOnExit = () => {
+      if (workflow !== "participant" || !form.id || manualSavePending.current) return;
+      backupDraft();
+      const body = JSON.stringify({ action: "save", post: draftPayload(), draftId: form.id,
+        revision: draftRevision.current, participantComment: form.participantComment });
+      // Browsers cap keepalive/beacon requests at roughly 64 KB. Larger drafts have a local recovery copy.
+      const blob = new Blob([body], { type: "application/json" });
+      if (blob.size <= 60_000) {
+        const queued = typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/writing/request", blob);
+        if (!queued) void fetch("/api/writing/request", { method: "POST", body: blob, keepalive: true }).catch(() => {});
       }
     };
+    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
+      saveOnExit();
+      event.preventDefault(); event.returnValue = "";
+    };
+    const visibilityChanged = () => { if (document.visibilityState === "hidden") saveOnExit(); };
     window.addEventListener("beforeunload", warnBeforeLeave);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+    window.addEventListener("pagehide", saveOnExit);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeLeave);
+      window.removeEventListener("pagehide", saveOnExit);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+    // Snapshot the current form whenever it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, workflow, form, tagText]);
 
   useEffect(() => {
     if (!dirty || saving || workflow !== "participant" || !form.id) return;
     const version = changeVersion.current;
-    const timer = window.setTimeout(async () => {
+    const timer = window.setTimeout(() => {
+      const post = draftPayload();
       setAutoSaving(true);
-      const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean).slice(0, 10).map((tag) => tag.slice(0, 30));
-      const links = form.links
-        .filter((link) => link.label.trim() && link.url.trim())
-        .map((link) => ({ label: link.label.trim(), url: link.url.trim() }));
-      try {
+      void enqueueSave(async () => {
+        if (manualSavePending.current) return;
         const response = await fetch("/api/writing/request", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "save",
-            draftId: form.id,
-            participantComment: form.participantComment,
-            post: {
-              title: form.title,
-              authorName: form.authorName,
-              excerpt: form.excerpt,
-              content: contentRef.current?.innerHTML ?? form.content,
-              topic: form.topic,
-              tags,
-              links,
-              status: "draft",
-              coverFileId: form.coverFileId,
-              coverUrl: form.coverUrl,
-              coverAlt: form.coverAlt,
-            },
-          }),
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save", draftId: form.id, revision: draftRevision.current,
+            participantComment: form.participantComment, post }),
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(typeof data?.error === "string" ? data.error : "Automatic draft save failed.");
-        }
+        if (!response.ok) throw new Error(getSaveErrorMessage(data?.error));
+        draftRevision.current = data.draftRevision;
         if (changeVersion.current === version) {
-          setDirty(false);
-          setError(null);
-          setSuccess("Draft autosaved.");
+          setDirty(false); setError(null); setSuccess("Draft autosaved.");
+          try { localStorage.removeItem(`writing-draft:${form.id}`); } catch {}
         }
-      } catch (saveError) {
-        setError(saveError instanceof Error ? saveError.message : "Automatic draft save failed. Save your draft manually.");
-      } finally {
-        setAutoSaving(false);
-      }
+      }).catch((cause) => setError(cause instanceof Error ? cause.message : "Automatic draft save failed. Save your draft manually."))
+        .finally(() => setAutoSaving(false));
     }, 1200);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, saving, workflow, form, tagText]);
 
   function syncEditorContent() {
@@ -278,7 +304,7 @@ export function PostEditor({
       fieldErrors?: Record<string, unknown>;
       formErrors?: unknown;
     };
-    for (const field of ["title", "authorName", "content", "excerpt", "topic", "tags"]) {
+    for (const field of ["title", "authorName", "content", "excerpt", "topic", "tags", "links", "coverUrl", "coverFileId", "coverAlt"]) {
       const messages = value.fieldErrors?.[field];
       if (Array.isArray(messages) && typeof messages[0] === "string") {
         return messages[0];
@@ -331,16 +357,18 @@ export function PostEditor({
   }
 
   async function save(status: "draft" | "published") {
+    if (manualSavePending.current) return;
+    const partialDraft = workflow === "participant" && status === "draft";
     const title = form.title.trim();
     const content = contentRef.current?.innerHTML ?? form.content;
     const contentText = contentRef.current?.innerText ?? content.replace(/<[^>]*>/g, " ");
     const tags = tagText.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean);
-    const links = form.links.filter((link) => link.label.trim() || link.url.trim());
-    if (title.length < 3) {
+    const links = partialDraft ? form.links : form.links.filter((link) => link.label.trim() || link.url.trim());
+    if (!partialDraft && title.length < 3) {
       setError("Add a post title with at least 3 characters.");
       return;
     }
-    if (contentText.trim().length < 20) {
+    if (!partialDraft && contentText.trim().length < 20) {
       setError("Add at least 20 characters to your blog post.");
       return;
     }
@@ -356,11 +384,11 @@ export function PostEditor({
       setError("Add no more than 10 links.");
       return;
     }
-    if (links.some((link) => !link.label.trim() || !/^https?:\/\//i.test(link.url.trim()))) {
+    if (!partialDraft && links.some((link) => !link.label.trim() || !/^https?:\/\//i.test(link.url.trim()))) {
       setError("Each link needs a label and a valid HTTP or HTTPS URL.");
       return;
     }
-    if (form.coverUrl) {
+    if (!partialDraft && form.coverUrl) {
       try {
         const url = new URL(form.coverUrl);
         if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -373,6 +401,9 @@ export function PostEditor({
       }
     }
     setSaving(true);
+    manualSavePending.current = true;
+    const version = changeVersion.current;
+    backupDraft();
     setError(null);
     setSuccess(null);
     const isEdit = Boolean(form.id);
@@ -392,8 +423,10 @@ export function PostEditor({
     const participantAction = status === "published" ? "submit" : "save";
     const reviewAction = { action: "update-submission", requestId: form.id, post: payload };
     let res: Response;
+    let data: { error?: unknown; id?: string; draftId?: string; draftRevision?: number } | null = null;
     try {
-      res = await fetch(
+      res = await enqueueSave(async () => {
+        const response = await fetch(
         workflow === "participant"
           ? "/api/writing/request"
           : workflow === "review"
@@ -406,26 +439,36 @@ export function PostEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           workflow === "participant"
-            ? { action: participantAction, post: payload, participantComment: form.participantComment, draftId: form.id }
+            ? { action: participantAction, post: payload, participantComment: form.participantComment, draftId: form.id, revision: draftRevision.current }
             : workflow === "review"
               ? reviewAction
               : payload,
         ),
       });
+        data = await response.json().catch(() => null);
+        if (response.ok && typeof data?.draftRevision === "number") draftRevision.current = data.draftRevision;
+        return response;
+      });
     } catch {
       setSaving(false);
+      manualSavePending.current = false;
       setError("Could not reach the save service. Check your connection and try again.");
       return;
     }
-    const data = await res.json().catch(() => null);
+    const result = data as { error?: unknown; id?: string; draftId?: string; draftRevision?: number } | null;
     setSaving(false);
+    manualSavePending.current = false;
 
     if (!res.ok) {
-      setError(getSaveErrorMessage(data?.error));
+      setError(getSaveErrorMessage(result?.error));
       return;
     }
-    setDirty(false);
-    setForm((current) => ({ ...current, id: current.id ?? data?.draftId ?? data?.id, status }));
+    setDirty(changeVersion.current !== version);
+    if (workflow === "participant" && form.id && changeVersion.current === version) {
+      try { localStorage.removeItem(`writing-draft:${form.id}`); } catch {}
+    }
+    setForm((current) => ({ ...current, id: current.id ?? result?.draftId ?? result?.id, status }));
+    if (workflow === "participant" && status === "published") router.push("/request");
     router.refresh();
     setSuccess(
       workflow === "participant"
@@ -445,12 +488,13 @@ export function PostEditor({
   return (
     <form
       className="space-y-6"
+      aria-busy={saving || autoSaving}
       onSubmit={(e) => {
         e.preventDefault();
         save(form.status);
       }}
     >
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]" inert={saving}>
         <div className="space-y-5">
           <input
             value={form.title}
@@ -469,7 +513,7 @@ export function PostEditor({
               placeholder="Author name"
               aria-label="Author name"
               maxLength={120}
-              required
+              required={workflow !== "participant"}
               disabled={workflow === "participant"}
               className="input disabled:cursor-not-allowed disabled:opacity-60"
             />
@@ -600,10 +644,16 @@ export function PostEditor({
                 aria-multiline="true"
                 data-placeholder="Start writing your blog..."
                 onInput={syncEditorContent}
+                onPaste={(event) => {
+                  event.preventDefault();
+                  const html = event.clipboardData.getData("text/html");
+                  if (html) document.execCommand("insertHTML", false, sanitizeEditorHtml(html));
+                  else document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+                  syncEditorContent();
+                }}
                 className="md min-h-[24rem] resize-y overflow-y-auto p-5 text-slate-200 outline-none"
-              >
-                {initialEditorContent}
-              </div>
+              />
+              <div ref={initialContentRef} hidden aria-hidden="true">{initialEditorContent}</div>
             </div>
           </div>
         </div>

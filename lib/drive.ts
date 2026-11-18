@@ -40,12 +40,16 @@ export async function uploadToDrive(buffer: Buffer, name: string, mimeType: stri
 /** Streams a Drive file through our server so the Drive file itself never needs to be public. */
 export async function streamDriveFile(fileId: string) {
   const res = await driveClient().files.get(
-    { fileId, alt: "media" },
+    { fileId, alt: "media", supportsAllDrives: true },
     { responseType: "stream" },
   );
-  const body = Readable.toWeb(res.data as unknown as Readable) as unknown as ReadableStream;
+  const stream = res.data as unknown;
+  const body = stream instanceof Readable
+    ? Readable.toWeb(stream) as unknown as ReadableStream
+    : stream as ReadableStream;
+  const headers = res.headers as unknown as { get?: (name: string) => string | null; [name: string]: unknown };
   return {
     body,
-    contentType: String(res.headers["content-type"] ?? "application/octet-stream"),
+    contentType: String(headers.get?.("content-type") ?? headers["content-type"] ?? "application/octet-stream"),
   };
 }

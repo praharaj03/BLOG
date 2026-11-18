@@ -10,6 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   if (!isObjectId(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+  if (!(await data.isPublishedPost(id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ comments: await getPostComments(id) });
 }
 

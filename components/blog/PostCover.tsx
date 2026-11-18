@@ -13,6 +13,5 @@ export function PostCover({
   priority?: boolean;
   className?: string;
 }) {
-  const remote = /^https?:\/\//i.test(src);
-  return <Image src={src} alt={alt} fill sizes={sizes} priority={priority} loading={priority ? undefined : "lazy"} unoptimized={remote} className={className} />;
+  return <Image src={src} alt={alt} fill sizes={sizes} priority={priority} loading={priority ? undefined : "lazy"} unoptimized className={className} />;
 }

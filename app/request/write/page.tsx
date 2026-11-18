@@ -29,8 +29,9 @@ export default async function ParticipantWritePage({
   const draft = selectedDraft?.post;
   const initial: EditorInitial = {
     id: selectedDraft?.id,
+    revision: selectedDraft.revision,
     title: draft?.title ?? "",
-    authorName: draft?.authorName ?? identity.name,
+    authorName: identity.name,
     excerpt: draft?.excerpt ?? "",
     content: draft?.content ?? "",
     topic: draft?.topic ?? "Engineering",
@@ -52,6 +53,7 @@ export default async function ParticipantWritePage({
         Save a draft while you work, then raise a publish request when it’s ready. The post will remain private until the admin approves it.
       </p>
       <PostEditor
+        key={selectedDraft.id}
         workflow="participant"
         initial={initial}
         initialEditorContent={draft?.content ? <Markdown>{draft.content}</Markdown> : undefined}

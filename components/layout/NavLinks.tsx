@@ -18,17 +18,20 @@ export function NavLinks({ links }: { links: NavLink[] }) {
     if (href.startsWith("/#")) {
       return pathname === "/";
     }
-    return pathname.startsWith(href);
+    const matching = links.filter((link) => !link.external && !link.href.includes("#") &&
+      (pathname === link.href || pathname.startsWith(`${link.href}/`)));
+    return matching.sort((a, b) => b.href.length - a.href.length)[0]?.href === href;
   };
 
   return (
     <>
       {links.map((l) => {
-        const active = isActive(l.href);
+        const active = !l.external && !l.href.includes("#") && isActive(l.href);
         return (
           <a
             key={l.href}
             href={l.href}
+            aria-current={active ? "page" : undefined}
             {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             className={`relative py-2 text-sm transition-colors ${
               active

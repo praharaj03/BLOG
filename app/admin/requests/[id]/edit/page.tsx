@@ -44,6 +44,7 @@ export default async function EditSubmissionPage({
       <p className="mt-8 text-xs uppercase tracking-widest text-ocean-300">Participant submission</p>
       <h1 className="mt-2 mb-8 text-3xl font-bold">Edit before publishing</h1>
       <PostEditor
+        key={request.id}
         workflow="review"
         initial={initial}
         initialEditorContent={<Markdown>{draft.content}</Markdown>}

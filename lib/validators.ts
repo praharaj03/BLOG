@@ -40,12 +40,20 @@ export const writingDraftInput = z.object({
     url: z.string().trim().max(2048),
   })).max(10).default([]),
   coverFileId: z.string().regex(/^[\w-]{10,}$/).nullable().optional(),
-  coverUrl: z.string().url().refine((value) => /^https?:\/\//i.test(value), "Image link must use HTTP or HTTPS").nullable().optional(),
+  coverUrl: z.string().trim().max(2048).nullable().optional(),
   coverAlt: z.string().trim().max(200).optional().default(""),
   status: z.literal("draft").default("draft"),
 });
 
-export const postPatch = postInput.partial();
+// Updates must never apply creation defaults to fields the caller omitted.
+export const postPatch = postInput.partial().extend({
+  authorName: postInput.shape.authorName.removeDefault().optional(),
+  excerpt: postInput.shape.excerpt.removeDefault().optional(),
+  tags: postInput.shape.tags.removeDefault().optional(),
+  links: postInput.shape.links.removeDefault().optional(),
+  coverAlt: postInput.shape.coverAlt.removeDefault().optional(),
+  status: postInput.shape.status.removeDefault().optional(),
+});
 
 export const commentInput = z.object({
   body: z.string().trim().min(1).max(1000),

@@ -24,28 +24,37 @@ export async function createPost(
   authorUserId?: string,
 ) {
   await connectDB();
-  const slug = await uniqueSlug(input.title);
-  const doc = await Post.create({
-    title: input.title,
-    authorName: input.authorName,
-    ...(writingRequestId ? { writingRequestId } : {}),
-    ...(authorUserId ? { authorUserId } : {}),
-    slug,
-    excerpt: input.excerpt,
-    content: input.content,
-    topic: input.topic,
-    tags: input.tags,
-    links: input.links,
-    coverImage: input.coverUrl
-      ? { url: input.coverUrl, alt: input.coverAlt ?? "" }
-      : input.coverFileId
-        ? { fileId: input.coverFileId, alt: input.coverAlt ?? "" }
-        : null,
-    status: input.status,
-    publishedAt: input.status === "published" ? new Date() : null,
-    readingTime: readingTime(input.content),
-  });
-  return { id: String(doc._id), slug: doc.slug };
+  // The unique index arbitrates concurrent creates with the same title.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const slug = await uniqueSlug(input.title);
+      const doc = await Post.create({
+        title: input.title,
+        authorName: input.authorName,
+        ...(writingRequestId ? { writingRequestId } : {}),
+        ...(authorUserId ? { authorUserId } : {}),
+        slug,
+        excerpt: input.excerpt,
+        content: input.content,
+        topic: input.topic,
+        tags: input.tags,
+        links: input.links,
+        coverImage: input.coverUrl
+          ? { url: input.coverUrl, alt: input.coverAlt ?? "" }
+          : input.coverFileId
+            ? { fileId: input.coverFileId, alt: input.coverAlt ?? "" }
+            : null,
+        status: input.status,
+        publishedAt: input.status === "published" ? new Date() : null,
+        readingTime: readingTime(input.content),
+      });
+      return { id: String(doc._id), slug: doc.slug };
+    } catch (error) {
+      const duplicate = error as { code?: number; keyPattern?: { slug?: number } };
+      if (duplicate.code !== 11000 || !duplicate.keyPattern?.slug) throw error;
+    }
+  }
+  throw new Error("Could not create a unique post URL. Please try again.");
 }
 
 export async function updatePost(id: string, patch: PostPatch) {

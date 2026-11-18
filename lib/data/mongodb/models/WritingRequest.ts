@@ -17,7 +17,9 @@ export interface WritingRequestAttrs {
   status: WritingRequestStatus;
   active: boolean;
   draft: PostInput | null;
-  drafts: { id: string; post: PostInput; updatedAt: Date }[];
+  drafts: { id: string; post: PostInput; updatedAt: Date; revision?: number }[];
+  legacyDraftRevision?: number;
+  submittedDraftId?: string | null;
   postId: string | null;
   participantComment: string | null;
   requestedAt: Date;
@@ -45,10 +47,13 @@ const writingRequestSchema = new Schema(
         id: { type: String, required: true },
         post: { type: Schema.Types.Mixed, required: true },
         updatedAt: { type: Date, required: true, default: Date.now },
+        revision: { type: Number, default: 0 },
       }],
       default: [],
     },
     postId: { type: String, default: null },
+    legacyDraftRevision: { type: Number, default: 0 },
+    submittedDraftId: { type: String, default: null },
     participantComment: { type: String, default: null, maxlength: 1000 },
     requestedAt: { type: Date, required: true, default: Date.now },
     approvedAt: { type: Date, default: null },
